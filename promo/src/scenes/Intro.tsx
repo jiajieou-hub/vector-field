@@ -10,8 +10,7 @@ import {
 import { bar, f } from "../timeline";
 import { sans, serif } from "../theme";
 
-/* The music fades in over the first bars; the field fades in with it. The three words of
-   the name land on the first three beats of bar 1, the tagline on bar 2. */
+/* 音乐在开头几小节渐入，画面跟着淡入。名字的三个词落在第 1 小节的前三拍，标语落在第 2 小节 */
 const WORDS = ["Vector", "Field", "Sketchpad"];
 
 export const Intro: React.FC = () => {

@@ -1,20 +1,18 @@
 /*
- * Records footage of the Vector Field Sketchpad (../../index.html) for the promo video.
+ * 给宣传视频录向量场画板（../../index.html）的画面。
  *
- *   node record/record.cjs            # record every clip
- *   node record/record.cjs hopf loop  # record only some clips
+ *   node record/record.cjs                 # 录所有片段
+ *   node record/record.cjs hopf loop       # 只录其中几段
+ *   STILL=<目录> node record/record.cjs …  # 每段只存一张预览图，不录像
  *
- * Each clip is written to public/clips/<name>.webm (1920 x 1080, 30 fps, VP9).
+ * 每段写到 public/clips/<名字>.webm（1920 × 1080，30 fps，VP9）。
  *
- * How it works: the page's clock is replaced (see clock.js), so the script can
- * advance it exactly one video frame at a time and screenshot every frame.
- * The footage is smooth however slowly the machine renders. The page file on
- * disk is never changed: a few small patches are applied only to the copy that
- * is served to this browser (to expose the camera and coordinates, and to let
- * the axis gizmo be hidden).
+ * 做法：网页的时钟被换掉了（见 clock.js），脚本一次让它走一帧、每帧截一张图，
+ * 所以不管机器渲染得多慢，录出来都是流畅的。磁盘上的网页文件不会被改：几处小补丁只打在
+ * 发给这个浏览器的那份上（露出相机、坐标和探针的接口；可以藏起小坐标轴和探针点；
+ * 藏起演示卡片时不给它留位置；界面藏起来时三维的盒子放在整个画面的正中）。
  *
- * Needs Playwright with Chromium (npm i -D playwright && npx playwright install chromium)
- * and ffmpeg on the PATH.
+ * 需要 Playwright 和 Chromium，PATH 里要有 ffmpeg。
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,11 +23,12 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.resolve(__dirname, '..', 'public', 'clips');
 const TMP = path.resolve(__dirname, '.frames');
 const FPS = 30;
-/* CSS viewport 1440 x 810 at a real device scale of 4/3, so frames come out at 1920 x 1080.
-   The scale is set when the browser starts (not emulated per page), which keeps screenshots fast. */
+/* CSS 视口 1440 × 810，设备像素比 4/3，截出来正好 1920 × 1080。
+   像素比在浏览器启动时就设好（不是每页模拟的），这样截图快 */
 const VW = 1440, VH = 810, DPR = 4 / 3;
 
-/* ---------- the page, patched in memory only ---------- */
+/* ---------- 网页：只在内存里打补丁 ---------- */
+/* 读出网页，打上补丁；网页改了、找不到锚点时直接报错，免得录出不对的画面 */
 function pageSource() {
   let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const patch = (anchor, extra) => {
@@ -44,9 +43,9 @@ function pageSource() {
     'center2:()=>{const r=cv.getBoundingClientRect(),o=[r.left+sx2(0),r.top+sy2(0)];panBy(r.left+r.width/2-o[0],r.top+r.height/2-o[1])}};');
   patch('function drawGizmo(c){', 'if(window.__noGizmo)return;');
   patch('function probeDot(c,x,y,s){', 'if(window.__noGizmo)return;');
-  /* demo shots with the card hidden: no room kept for the card */
+  /* 藏起卡片的演示镜头：不给卡片留位置 */
   patch('function demoPad(){', 'if(window.__noCard)return 0;');
-  /* with the interface hidden, the 3D box ignores the (hidden) bottom toolbar and centres in the whole frame */
+  /* 界面藏起来时，三维的盒子不再给（看不见的）底部工具栏让位置，放在整个画面的正中 */
   html = html.replace('const av=Math.max(80,H-TBH);\n  PJ.sc=Math.min(av*(TBH?0.29:0.26),',
     'const TBH_=window.__noGizmo?0:TBH,av=Math.max(80,H-TBH_);\n  PJ.sc=Math.min(av*(TBH_?0.29:0.26),');
   if (!html.includes('TBH_')) throw new Error('index.html changed; 3D layout anchor not found');
@@ -55,7 +54,7 @@ function pageSource() {
 const KATEX = require.resolve('katex/dist/katex.min.js', { paths: [path.resolve(__dirname, '..')] });
 const CLOCK = fs.readFileSync(path.join(__dirname, 'clock.js'), 'utf8');
 
-/* A fake cursor drawn in the page (headless screenshots have no real one) */
+/* 画在网页里的假光标（无头浏览器的截图里没有真光标）；按下时缩一点，外面亮一圈 */
 const CURSOR = `
 window.__cursor = (x, y, down) => {
   let c = document.getElementById('__cur');
@@ -74,27 +73,33 @@ window.__cursor = (x, y, down) => {
   r.style.opacity = down ? '1' : '0';
 };`;
 
+/* NO_ANIM：关掉 CSS 过渡和动画（它们按真实时间走，不跟虚拟时钟），也不显示悬停说明；
+   HIDE_UI：不要界面的镜头里藏起的东西 */
 const NO_ANIM = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}#ttip{display:none!important}';
 const HIDE_UI = '.tl,.lgcard,.tbar,.vbtns,#drL,.toast,.tip,.ptcard,.tt{display:none!important}';
 
+/* STILL 模式下存完预览图就用它跳出这一段 */
 class StillDone extends Error {}
 
-/* ---------- recorder ---------- */
+/* ---------- 录像机 ---------- */
+/* mx、my：光标现在的位置；down：是否按着；clip：正在录的那一段 */
 class Rec {
   constructor(browser) { this.browser = browser; this.mx = VW / 2; this.my = VH + 40; this.down = false; this.clip = null; }
 
+  /* 打开一个例子（hash 是例子的名字）。fullscreen：全屏；hideUI：不要界面；warm：先空跑几秒，让粒子铺开 */
   async open(hash, { fullscreen = false, hideUI = false, warm = 2 } = {}) {
     this.ctx = await this.browser.newContext({ viewport: null });
     await this.ctx.addInitScript(() => { localStorage.setItem('vf-tip', '1'); localStorage.setItem('vf-lang', 'en'); });
     await this.ctx.addInitScript({ content: CLOCK });
-    /* No real Fullscreen API: the page then falls back to filling the window, which keeps the
-       viewport at 1440 x 810 (headless full screen would resize it to the virtual screen) */
+    /* 去掉真正的全屏接口：网页就退回到铺满窗口的做法，视口保持 1440 × 810
+       （无头浏览器真全屏会把视口改成虚拟屏幕的大小） */
     await this.ctx.addInitScript(() => {
       for (const k of ['requestFullscreen', 'webkitRequestFullscreen']) Object.defineProperty(Element.prototype, k, { value: undefined, configurable: true });
     });
     if (hideUI) await this.ctx.addInitScript(() => { window.__noGizmo = true; });
     const p = this.page = await this.ctx.newPage();
     p.on('pageerror', (e) => console.error('  page error:', e.message));
+    /* 网页用打过补丁的那份；KaTeX 用本地的（云端容器连不上 jsDelivr）；其余请求照常 */
     const html = pageSource(), kx = fs.readFileSync(KATEX);
     await p.route('**/*', (r) => {
       const u = r.request().url();
@@ -110,36 +115,39 @@ class Rec {
     this.cdp = await this.ctx.newCDPSession(p);
     if (fullscreen) {
       await this.tick(10); await p.mouse.move(VW / 2, VH / 2); await p.keyboard.press('f'); await this.tick(20);
-      /* with the toolbars hidden, put the 2D origin back in the middle of the frame */
+      /* 工具栏藏起来以后，把二维的原点挪回画面正中（三维的例子不用） */
       if (!hash.match(/^(lorenz|aizawa|thomas|halvorsen|rossler|rotation-z|helix|radial|sink|grad-xyz|charge-3d|magnetic-dipole|wire|abc)$/)) await p.evaluate(() => window.__vf.center2());
     }
     await this.tick(Math.round(warm * FPS));
-    /* the probe card pops up on first load and folds away on the first mouse move over the plot */
+    /* 探针卡片打开网页时会自己弹出来，鼠标第一次在画布上移动时收起 */
     if (!hideUI) { await p.mouse.move(VW / 2, VH / 2); await this.tick(4); await this.cursor(); }
   }
 
   async close() { await this.ctx.close(); }
-  /* press the plot's full-screen button (bottom right) without filming it; the interface stays */
+  /* 按画布的全屏键（右下角），这一下不录；界面留着 */
   async fullscreenUI() {
     await this.eval(() => document.querySelector('#fs').click());
     await this.tick(30);
     await this.page.mouse.move(VW / 2, VH / 2); await this.tick(4);
   }
+  /* 虚拟时钟走 n 帧（不截图） */
   async tick(n = 1) { for (let i = 0; i < n; i++) await this.page.evaluate((dt) => window.__tick(dt), 1000 / FPS); }
+  /* 把假光标画到现在的位置 */
   async cursor() { await this.page.evaluate(([x, y, d]) => window.__cursor(x, y, d), [this.mx, this.my, this.down]); }
 
-  /* clips: every captured frame goes to the clip that was started last */
+  /* 片段：截下来的每一帧都归最后开始的那一段 */
   start(name) {
     this.clip = { name, dir: path.join(TMP, name), n: 0 };
     fs.rmSync(this.clip.dir, { recursive: true, force: true });
     fs.mkdirSync(this.clip.dir, { recursive: true });
     console.log('  recording', name);
   }
+  /* 走一帧、截一张，共 n 帧 */
   async frame(n = 1) {
     for (let i = 0; i < n; i++) {
       await this.tick();
       if (!this.clip) continue;
-      /* STILL=<dir>: save the first frame of each clip as a small preview and skip the rest */
+      /* STILL=<目录>：只把每段的第一帧存成一张小预览图，后面的不录 */
       if (process.env.STILL) {
         fs.mkdirSync(process.env.STILL, { recursive: true });
         await this.page.screenshot({ path: path.join(process.env.STILL, this.clip.name + '.jpg'), type: 'jpeg', quality: 70, scale: 'css' });
@@ -149,7 +157,9 @@ class Rec {
       fs.writeFileSync(path.join(this.clip.dir, String(this.clip.n++).padStart(5, '0') + '.jpg'), Buffer.from(r.data, 'base64'));
     }
   }
+  /* 什么都不做，录 sec 秒 */
   async hold(sec) { await this.frame(Math.round(sec * FPS)); }
+  /* 这一段录完：用 ffmpeg 把帧编码成 webm，删掉帧 */
   finish() {
     const c = this.clip; if (!c) return; this.clip = null;
     fs.mkdirSync(OUT, { recursive: true });
@@ -160,11 +170,12 @@ class Rec {
     console.log('  wrote', path.relative(process.cwd(), out), (c.n / FPS).toFixed(1) + 's');
   }
 
-  /* run fn(t) once per frame for sec seconds, t going 0 → 1 */
+  /* 录 sec 秒，每帧先调一次 fn(t)，t 从 0 走到 1 */
   async during(sec, fn) {
     const n = Math.max(1, Math.round(sec * FPS));
     for (let i = 1; i <= n; i++) { await fn(i / n); await this.frame(); }
   }
+  /* 光标用 sec 秒移到 (x, y)，两头缓 */
   async moveTo(x, y, sec = 0.45) {
     const x0 = this.mx, y0 = this.my;
     await this.during(sec, async (t) => {
@@ -173,13 +184,10 @@ class Rec {
       await this.page.mouse.move(this.mx, this.my); await this.cursor();
     });
   }
+  /* 按下、松开鼠标 */
   async press() { this.down = true; await this.page.mouse.down(); await this.cursor(); }
   async release() { this.down = false; await this.page.mouse.up(); await this.cursor(); }
-  async click(x, y, sec = 0.45) {
-    await this.moveTo(x, y, sec); await this.frame(2);
-    await this.press(); await this.frame(3); await this.release(); await this.frame(2);
-  }
-  /* drag along a list of points, reaching each in turn at a steady speed */
+  /* 按住拖过一串点，匀速依次经过每个点 */
   async drag(pts, sec) {
     await this.moveTo(pts[0][0], pts[0][1], 0.45); await this.frame(2); await this.press(); await this.frame(2);
     const seg = []; let L = 0;
@@ -192,33 +200,33 @@ class Rec {
     });
     await this.frame(2); await this.release(); await this.frame(2);
   }
-  async type(text, cps = 11) {
-    for (const ch of text) { await this.page.keyboard.type(ch); await this.frame(Math.max(1, Math.round(FPS / cps))); }
-  }
+  /* 按一个键 */
   async key(k) { await this.page.keyboard.press(k); await this.frame(1); }
 
-  /* ---- timed input: times are seconds into the current clip, so actions can land on the beat ---- */
+  /* ---- 卡时间的输入：时间是这一段里的秒数，动作可以正好落在拍子上 ---- */
+  /* now：这一段录到了第几秒；until：一直录到第 sec 秒 */
   now() { return this.clip ? this.clip.n / FPS : 0; }
   async until(sec) { while (this.clip && this.clip.n < Math.round(sec * FPS)) await this.frame(); }
-  /* travel to (x, y) and press exactly at `at` */
+  /* 移到 (x, y)，正好在 at 这一刻到达（之后由调用的地方按下） */
   async reach(x, y, at, maxMove = 0.45) {
     const mv = Math.max(1 / FPS, Math.min(maxMove, at - this.now() - 2 / FPS));
     await this.until(at - 2 / FPS - mv);
     await this.moveTo(x, y, mv); await this.until(at);
   }
+  /* 在 at 这一刻点一下元素 sel */
   async clickAt(sel, at) {
     const [x, y] = await this.center(sel);
     await this.reach(x, y, at); await this.press(); await this.frame(3); await this.release();
   }
-  /* type one character at each of the given times */
+  /* 在给的每个时刻各打一个字 */
   async typeAt(text, times) {
     for (let i = 0; i < text.length; i++) { await this.until(times[i]); await this.page.keyboard.type(text[i]); }
   }
-  /* Move the cursor (pressed or not) through pts so that it arrives at time tEnd, the way a
-     hand moves: along a smooth curve, slow to start and to stop, easing off round bends, and
-     not quite even. profile 'bell' is one quick stroke; 'plateau' keeps a steadier speed in
-     the middle, as when drawing. */
+  /* 光标（按着或不按）经过 pts，正好在 tEnd 到达，动起来像手：走平滑的曲线，起步和停下都慢，
+     转弯处放慢，速度也不完全均匀。profile 'bell'：快速的一笔；'plateau'：中间速度稳一些，
+     像在画画 */
   async stroke(pts, tEnd, { profile = 'bell', seed = 1 } = {}) {
+    /* 先用 Catmull-Rom 样条把各点连成平滑曲线（每段 20 个点） */
     const P = [[this.mx, this.my], ...pts], S = [];
     for (let i = 0; i < P.length - 1; i++) {
       const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
@@ -231,7 +239,7 @@ class Rec {
     const n = S.length, len = [0];
     for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]));
     const L = len[n - 1] || 1;
-    /* slowness: more on tight bends, plus a gentle uneven wobble */
+    /* 每个点有多“慢”：弯越急越慢，再加一点轻微的、不均匀的起伏 */
     const w = S.map((_, i) => {
       let bend = 0;
       if (i > 0 && i < n - 1) {
@@ -241,18 +249,20 @@ class Rec {
       }
       return (1 + 18 * bend) * (1 + 0.14 * Math.sin(2 * Math.PI * (1.6 * len[i] / L) + seed) + 0.06 * Math.sin(2 * Math.PI * (4.3 * len[i] / L) + 2 * seed));
     });
+    /* 把慢的程度抹平一些，再按它累加成每个点到达的时刻（0 → 1） */
     for (let pass = 0; pass < 6; pass++) for (let i = 1; i < n - 1; i++) w[i] = (w[i - 1] + 2 * w[i] + w[i + 1]) / 4;
     const T = [0];
     for (let i = 1; i < n; i++) T.push(T[i - 1] + (len[i] - len[i - 1]) * (w[i] + w[i - 1]) / 2);
     for (let i = 0; i < n; i++) T[i] /= T[n - 1] || 1;
     const bell = (u) => u * u * u * (10 - 15 * u + 6 * u * u);
     const ease = profile === 'bell' ? bell : (u) => {
-      /* ease in over the first 18 %, out over the last 22 %, steady between */
+      /* 前 18 % 加速，后 22 % 减速，中间匀速 */
       const a = 0.18, b = 0.22, v = 1 / (1 - a / 2 - b / 2);
       if (u < a) return v * u * u / (2 * a);
       if (u > 1 - b) return 1 - v * (1 - u) * (1 - u) / (2 * b);
       return v * (u - a / 2);
     };
+    /* 一帧一帧走到 tEnd */
     const N = Math.max(1, Math.round((tEnd - this.now()) * FPS));
     let j = 0;
     for (let k = 1; k <= N; k++) {
@@ -263,7 +273,7 @@ class Rec {
       await this.page.mouse.move(this.mx, this.my); await this.cursor(); await this.frame();
     }
   }
-  /* press at t0 on pts[0], pass through the points at a steady speed, let go at t1 */
+  /* t0 在 pts[0] 按下，匀速经过各点，t1 松开 */
   async dragAt(pts, t0, t1) {
     await this.reach(pts[0][0], pts[0][1], t0); await this.press();
     const seg = []; let L = 0;
@@ -277,13 +287,13 @@ class Rec {
     }
     await this.release();
   }
+  /* 元素 sel 的中心（看不见时报错） */
   async center(sel) {
     const b = await this.page.locator(sel).first().boundingBox();
     if (!b) throw new Error('not visible: ' + sel);
     return [b.x + b.width / 2, b.y + b.height / 2];
   }
-  async clickSel(sel, sec) { const [x, y] = await this.center(sel); await this.click(x, y, sec); }
-  /* x position of a range input's thumb for a value (standard 15px thumb); .y is the track's middle */
+  /* 滑块取某个值时滑钮的横坐标（标准的 15px 滑钮）；.y 是滑轨中线的纵坐标 */
   async slider(sel) {
     const el = this.page.locator(sel).first(), b = await el.boundingBox();
     const [mn, mx] = await el.evaluate((s) => [+s.min, +s.max]);
@@ -291,20 +301,20 @@ class Rec {
     f.y = b.y + b.height / 2;
     return f;
   }
+  /* 二维的世界坐标 → 屏幕坐标；在网页里执行一段代码 */
   async w2s(x, y) { return this.page.evaluate(([x, y]) => window.__vf.w2s(x, y), [x, y]); }
   async eval(fn, arg) { return this.page.evaluate(fn, arg); }
 }
 
-/* ---------- the clips ---------- */
-/* The music: every clip below is timed against src/beats.json. A clip's time 0 is the
-   moment it appears in the video (T0, in seconds into the song), so `m(t)` turns a time in
-   the song into a time in the clip. */
+/* ---------- 各个片段 ---------- */
+/* 音乐：下面每一段都按 src/beats.json 卡时间。一段的第 0 秒就是它在视频里出现的那一刻
+   （T0，曲子里的秒数），m(t) 把曲子里的时刻换成这一段里的时刻 */
 const BEATS = require('../src/beats.json');
 const BAR = BEATS.bar, Q = BAR / 4;
 const bar = (n, beat = 1) => BEATS.bar0 + (n - 1) * BAR + (beat - 1) * Q;
 const at = (T0) => (t) => t - T0;
 
-/* Set the display from inside the page: toggles, background, formula */
+/* 在网页里设好显示：几个开关、背景、式子 */
 const SET = (o) => {
   const t = (k) => document.querySelector('.mid .tg[data-k=' + k + ']');
   for (const k of ['arrows', 'stream', 'particles']) if (k in o) { const on = t(k).getAttribute('aria-pressed') === 'true'; if (on !== o[k]) t(k).click(); }
@@ -314,7 +324,7 @@ const SET = (o) => {
     o.f.forEach((v, i) => { const e = document.querySelector(ids[i]); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); });
   }
 };
-/* Start a demo (0 path, 1 Green, 2 Gauss, 3 Stokes) and pick its options */
+/* 开一个演示（0 路径无关，1 格林，2 高斯，3 斯托克斯），再选好它的选项 */
 const DEMO = async (r, o) => {
   await r.eval(() => { document.querySelector('details[data-k=demo]').open = true; });
   await r.tick(5);
@@ -326,10 +336,11 @@ const DEMO = async (r, o) => {
     if (o.level != null) { const s = document.querySelector('#dm input[type=range]'); s.value = o.level; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
   }, o);
 };
+/* 藏起演示卡片 */
 const HIDE_CARD = '#dm{display:none!important}';
 
 const CLIPS = {
-  /* Intro / outro background: particles only, no interface */
+  /* 开场、片尾的背景：只有粒子，没有界面 */
   async bg(r) {
     await r.open('dipole', { fullscreen: true, hideUI: true, warm: 3 });
     await r.eval(() => {
@@ -340,9 +351,9 @@ const CLIPS = {
     r.start('bg'); await r.hold(9); r.finish();
   },
 
-  /* Bars 3-5: type P = sin(y), Q = sin(x), one letter per sixteenth note, so each formula
-     takes effect (after the page's 350 ms pause) right on a bar line.
-     Then bars 6-8 in full screen: each display change is clicked on a beat. */
+  /* 第 3–5 小节：打 P = sin(y)、Q = sin(x)，每个十六分音符一个字母，这样每个式子
+     （网页等 350 ms 再生效）正好在小节线上生效。
+     然后第 6–8 小节全屏：每次换画法都点在拍子上 */
   async type(r) {
     await r.open('rotation');
     r.mx = VW * 0.78; r.my = VH * 0.5; await r.cursor();
@@ -373,17 +384,16 @@ const CLIPS = {
     r.finish();
   },
 
-  /* Shear flow, full screen, plain background, paddle wheel on: drag the probe at a steady
-     speed from bar 10 until about half a second before the next melody. The path stays in
-     the lower part of the picture, so the probe card never has to flip below the probe. */
+  /* 剪切流，全屏，不加背景，开着旋度小风车：从第 10 小节起匀速拖探针，到下一次旋律前约半秒。
+     路线一直在画面下半部分，探针卡片不用翻到探针下面去 */
   async probe(r) {
     await r.open('shear');
-    await r.eval(() => document.querySelectorAll('#acts2 button')[1].click()); // paddle wheel
+    await r.eval(() => document.querySelectorAll('#acts2 button')[1].click()); // 旋度小风车
     await r.fullscreenUI();
     await r.tick(20);
     const T0 = BEATS.motifs[0][3], m = at(T0);
     const path = [[1010, 430], [1180, 560], [880, 680], [480, 610], [330, 440], [560, 340], [790, 400]];
-    /* move the probe to the start of the path, off camera */
+    /* 先把探针挪到路线的起点，这一下不录 */
     await r.drag([await r.eval(() => window.__vf.probe()), path[0]], 0.5);
     r.mx = path[0][0] + 70; r.my = path[0][1] + 50; await r.cursor();
     await r.tick(20);
@@ -393,14 +403,14 @@ const CLIPS = {
     r.finish();
   },
 
-  /* Hopf bifurcation (window): drag a from -0.6 to 0.9 over two bars */
+  /* 霍普夫分岔（窗口里）：两小节里把 a 从 -0.6 拖到 0.9 */
   async hopf(r) {
     await r.open('hopf');
     await r.eval(() => {
-      document.querySelector('#acts2 button').click(); // nullclines
+      document.querySelector('#acts2 button').click(); // 零等倾线
       const s = document.querySelector('#params input[type=range]');
       s.value = -0.6; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true }));
-      document.querySelector('.mid .tg[data-k=sl]').click(); // streamline through the probe
+      document.querySelector('.mid .tg[data-k=sl]').click(); // 过探针的流线
     });
     await r.tick(20);
     await r.drag([await r.eval(() => window.__vf.probe()), await r.w2s(0.18, 0.12)], 0.6);
@@ -409,8 +419,7 @@ const CLIPS = {
     const m = at(BEATS.motifs[1][3]);
     r.start('hopf');
     const xAt = await r.slider('#params input[type=range]'), y = xAt.y;
-    /* grab on bar 14, ease up to the bifurcation, pause, then on to 0.9, letting go about
-       half a second before the next melody */
+    /* 第 14 小节抓住滑钮，慢慢拖到分岔点，停一下，再拖到 0.9，在下一次旋律前约半秒松手 */
     await r.reach(xAt(-0.6), y, m(bar(14))); await r.press();
     await r.stroke([[xAt(0), y]], m(30.1), { seed: 3 });
     await r.until(m(30.5));
@@ -420,7 +429,7 @@ const CLIPS = {
     r.finish();
   },
 
-  /* Point vortex, full screen: pick the pen on a bar line, draw the loop in exactly one bar */
+  /* 点涡，全屏：在小节线上拿起画笔，正好用一小节画完环路 */
   async loop(r) {
     await r.open('vortex');
     await r.fullscreenUI();
@@ -428,24 +437,25 @@ const CLIPS = {
     const m = at(BEATS.motifs[2][3]);
     r.start('loop');
     await r.clickAt('#bPen', m(bar(18)));
+    /* 环路：绕原点附近一圈，半径略有起伏，看着像手画的 */
     const pts = [];
     for (let k = 0; k <= 64; k++) {
       const a = -0.6 + (k / 64) * 2 * Math.PI, rr = 1.45 + 0.12 * Math.sin(3 * a + 0.4);
       pts.push(await r.w2s(0.1 + rr * Math.cos(a), 0.05 + rr * Math.sin(a)));
     }
     pts.push(pts[0]);
-    /* start drawing on the third beat of bar 18 and close the loop on bar 20 */
+    /* 第 18 小节第三拍开始画，第 20 小节合上 */
     await r.reach(pts[0][0], pts[0][1], m(bar(18, 3))); await r.press();
     await r.stroke(pts.slice(1), m(bar(20)), { profile: 'plateau', seed: 5 });
     await r.release();
     await r.until(m(bar(20, 2)));
-    await r.key('p'); // leave draw-path mode, so its banner goes away
+    await r.key('p'); // 退出画路径，顶上的提示条跟着收起
     await r.until(m(BEATS.motifs[3][0]) + 0.3);
     r.finish();
   },
 
-  /* Green's theorem, full screen: step the grid 1 → 16 x 16 every half bar; each level
-     starts its animation, and the last one (2.8 s) ends as the next melody begins */
+  /* 格林公式，全屏：每半小节把格子从 1 加细一档，直到 16 × 16；每换一档动画重新开始，
+     最后一档（2.8 秒）正好在下一次旋律开始时放完 */
   async green(r) {
     await r.open('rotation');
     await DEMO(r, { demo: 1, level: 0 });
@@ -458,7 +468,7 @@ const CLIPS = {
     await r.reach(xAt(0), y, 0.12); await r.press();
     for (let v = 1; v <= 4; v++) {
       const tv = m(bar(22 + Math.floor((v - 1) / 2), (v - 1) % 2 ? 3 : 1));
-      /* the level changes as the thumb passes halfway, so the move is centred on the beat */
+      /* 滑钮走过一半时档位才变，所以这一下拖动以拍子为中心 */
       await r.until(tv - 4 / FPS);
       await r.stroke([[xAt(v), y]], tv + 3 / FPS, { seed: v });
     }
@@ -467,8 +477,7 @@ const CLIPS = {
     r.finish();
   },
 
-  /* Divergence theorem, full screen: 2 x 2 x 2 cubes, filmed so the inner faces cancel
-     during the two seconds it is on screen */
+  /* 散度定理，全屏：2 × 2 × 2 个小方块，录的时候让里面的面正好在上镜的两秒里抵消 */
   async gauss(r) {
     await r.open('rotation-z');
     await DEMO(r, { demo: 2 });
@@ -476,8 +485,8 @@ const CLIPS = {
     await r.eval(() => window.__vf.setCam(-2.3, 0.42, 1.0));
     r.mx = VW * 0.4; r.my = VH * 0.85; await r.cursor();
     await r.tick(60);
-    /* the demo opens at 2 x 2 x 2 and has already played; replay it so the inner faces
-       cancel (from 66 % of its 3.2 s) about half a second into the shot */
+    /* 演示一打开就是 2 × 2 × 2，已经放过一遍；重放一次，让里面的面（从 3.2 秒的 66 % 起）
+       在镜头开始约半秒后抵消 */
     await r.eval(() => document.querySelector('#dmC .pb-play').click());
     await r.tick(Math.round(1.6 * FPS));
     r.start('gauss');
@@ -485,7 +494,7 @@ const CLIPS = {
     r.finish();
   },
 
-  /* 3D: Lorenz, slow orbit, no interface */
+  /* 三维：洛伦兹吸引子，镜头慢慢绕着转，没有界面 */
   async lorenz(r) {
     await r.open('lorenz', { fullscreen: true, hideUI: true, warm: 4 });
     await r.eval(() => window.__vf.setCam(-0.95, 0.3, 0.92));
@@ -496,36 +505,36 @@ const CLIPS = {
   },
 };
 
-/* Flash shots for the fast cuts: full screen, no interface, 1.3 s each.
-   [clip, example, display settings, options]
-   options: cam [yaw, pitch, zoom] and spin (radians of yaw over the shot) for 3D;
-   demo {...} to run a demo with its card hidden. */
+/* 快切用的镜头：全屏，没有界面，每段 1.3 秒。
+   [片段名, 例子, 显示设置, 选项]
+   选项：三维用 cam [偏航, 俯仰, 缩放] 和 spin（整段镜头里偏航转多少弧度）；
+   demo {...}：开一个演示，卡片藏起来 */
 const FLASH = [
-  /* motif 1: the looks */
+  /* 第 1 次旋律：各种画法 */
   ['f-dipole', 'dipole', { arrows: false, stream: true, particles: true }],
   ['f-wave', 'rotation', { arrows: false, stream: true, particles: true, bg: 'curl', f: ['cos(x + y)', 'sin(x - y)'] }],
   ['f-cells', 'rotation', { arrows: true, stream: false, particles: true, bg: 'curl', f: ['sin(y)', 'sin(x)'] }],
-  /* motif 2: dynamical systems */
+  /* 第 2 次旋律：动力系统 */
   ['f-vdp', 'van-der-pol', { arrows: false, stream: true, particles: true, bg: 'div' }],
   ['f-pendulum', 'pendulum', { arrows: false, stream: true, particles: true }],
   ['f-predator', 'predator-prey', { arrows: false, stream: true, particles: true, bg: 'div' }],
-  /* motif 3: flows */
+  /* 第 3 次旋律：流动 */
   ['f-cylinder', 'cylinder', { arrows: false, stream: true, particles: true }],
   ['f-saddle', 'saddle', { arrows: false, stream: true, particles: true, bg: 'div', f: ['x + 0.4 sin(2y)', '-y + 0.4 sin(2x)'] }],
   ['f-spiral', 'spiral-sink', { arrows: false, stream: true, particles: true }],
-  /* motif 4: the theorems in 2D */
+  /* 第 4 次旋律：二维的几个定理 */
   ['f-path', 'rotation', {}, { demo: { demo: 0 } }],
   ['f-flux', 'rotation', {}, { demo: { demo: 1, field: 2, seg: 1, level: 3 } }],
   ['f-circ', 'rotation', {}, { demo: { demo: 1, level: 4 } }],
-  /* motif 5: into 3D */
+  /* 第 5 次旋律：进入三维 */
   ['f-charge', 'charge-3d', { arrows: false, stream: true }, { cam: [-2.3, 0.35, 1.35], spin: 0.35 }],
   ['f-gradxyz', 'grad-xyz', { arrows: false, stream: true }, { cam: [-2.0, 0.4, 1.35], spin: 0.35 }],
   ['f-radial', 'radial', { bg: 'div' }, { cam: [-2.5, 0.3, 1.35], spin: 0.35 }],
-  /* motif 6: Stokes' theorem, three surfaces with the same boundary */
+  /* 第 6 次旋律：斯托克斯定理，边界相同的三个曲面 */
   ['f-disk', 'rotation-z', {}, { demo: { demo: 3, seg: 0, level: 2 }, cam: [-2.3, 0.5, 1.3], spin: 0.3 }],
   ['f-dome', 'rotation-z', {}, { demo: { demo: 3, seg: 1, level: 2 }, cam: [-2.2, 0.45, 1.3], spin: 0.3 }],
   ['f-tall', 'rotation-z', {}, { demo: { demo: 3, seg: 2, level: 2 }, cam: [-2.1, 0.4, 1.3], spin: 0.3 }],
-  /* build-up: a gallery of 3D fields */
+  /* 渐强段：一组三维的场 */
   ['g-halvorsen', 'halvorsen', {}, { cam: [-2.1, 0.35, 1.3], spin: 0.4 }],
   ['g-dipole3d', 'magnetic-dipole', { arrows: false, stream: true }, { cam: [-2.3, 0.35, 1.35], spin: 0.4 }],
   ['g-wire', 'wire', { arrows: false, stream: true }, { cam: [-2.3, 0.35, 1.35], spin: 0.4 }],
@@ -533,12 +542,13 @@ const FLASH = [
   ['g-sink', 'sink', { arrows: false, particles: true }, { cam: [-2.3, 0.35, 1.35], spin: 0.4 }],
   ['g-rotz', 'rotation-z', { bg: 'curl' }, { cam: [-2.3, 0.35, 1.35], spin: 0.4 }],
   ['g-lorenz', 'lorenz', {}, { cam: [-0.6, 0.25, 1.3], spin: 0.4 }],
-  /* the second melody in the 3D chapter: more strange attractors */
+  /* 三维那一章的第二段旋律：再来几个奇怪吸引子 */
   ['a-aizawa', 'aizawa', { arrows: false, stream: true }, { cam: [-2.3, 0.3, 1.3], spin: 0.4 }],
   ['a-thomas', 'thomas', { arrows: false, stream: true }, { cam: [-2.0, 0.45, 1.3], spin: 0.4 }],
   ['a-rossler', 'rossler', { arrows: false, stream: true }, { cam: [-2.4, 0.5, 1.3], spin: 0.4 }],
   ['a-lorenz-top', 'lorenz', { arrows: false, stream: true }, { cam: [-1.2, 1.15, 1.25], spin: 0.5 }],
 ];
+/* 每个快切镜头都按同样的步骤录：打开例子、（开演示）、设显示、摆相机、空跑一会儿，再录 1.3 秒 */
 for (const [name, hash, set, o = {}] of FLASH) {
   CLIPS[name] = async (r) => {
     await r.open(hash, { fullscreen: true, hideUI: true, warm: 1 });
@@ -562,10 +572,12 @@ for (const [name, hash, set, o = {}] of FLASH) {
 
 module.exports = { Rec, CLIPS, VW, VH, FPS, DPR, launch };
 
+/* 启动浏览器：WebGL 用 SwiftShader（软件渲染，无头环境也能用），像素比按上面的 DPR */
 async function launch() {
   return chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--force-device-scale-factor=' + DPR, `--window-size=${VW},${VH}`] });
 }
 
+/* 直接运行时：按命令行给的名字（不给就是全部）一段一段录 */
 if (require.main === module) (async () => {
   const want = process.argv.slice(2);
   const names = want.length ? want : Object.keys(CLIPS);

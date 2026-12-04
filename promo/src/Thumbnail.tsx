@@ -3,23 +3,21 @@ import { useMemo } from "react";
 import { AbsoluteFill, Interactive, staticFile } from "remotion";
 import { sans, serif } from "./theme";
 
-/* YouTube thumbnail, 1280 x 720. Render with: npx remotion still Thumbnail out/thumbnail.png */
+/* YouTube 封面，1280 × 720。渲染：npx remotion still Thumbnail out/thumbnail.png */
 
 const W = 1280;
 const H = 720;
-/* SHIFT moves the whole layout right; PIC moves the picture a little further on its own
-   (its right edge stays about 110 px in from the frame) */
+/* SHIFT：整体往右挪；PIC：图再单独往右挪一点（图的右边离画面右边还有约 110 px） */
 const SHIFT = 30;
 const PIC = 45;
-/* Where the Lorenz cube's centre lands: right of the middle, a little below the horizon */
+/* 洛伦兹那个立方体的中心落在哪：中线偏右，比水平中线略低 */
 const FOCUS = { x: 905 + SHIFT + PIC, y: 378 };
 const TEXT_X = 72 + SHIFT;
-/* x as a gradient offset, for the stops given in pixels */
+/* 把像素横坐标换成渐变的 offset（下面的色标按像素给） */
 const at = (x: number) => (x / W).toFixed(4);
 
-/* Streamlines of a uniform flow past a cylinder centred on the focus, so the
-   lines part around the picture and lead the eye to it. Each line is seeded far
-   upstream at height FOCUS.y + c. */
+/* 均匀流绕过一个圆柱（圆心在 FOCUS）的流线：线从图的两边分开绕过去，把视线引到图上。
+   每条线从很远的上游出发，那里的高度是 FOCUS.y + c */
 const R = 250;
 function streamline(c: number): string {
   const vel = (x: number, y: number) => {
@@ -35,7 +33,7 @@ function streamline(c: number): string {
     return [u / s, v / s];
   };
   let x = -60;
-  /* Start on the right height: ψ = y(1 - R²/r²) is constant along the line */
+  /* 起点的高度要算准：流函数 ψ = y(1 - R²/r²) 沿流线不变 */
   const dx0 = x - FOCUS.x;
   let y = FOCUS.y + c;
   for (let i = 0; i < 30; i++) {
@@ -55,13 +53,13 @@ function streamline(c: number): string {
   }
   return pts.join("");
 }
+/* 背景里的一组流线，上下等距排开 */
 function flowLines(): string[] {
   const lines: string[] = [];
   for (let c = -18 - 36 * 14; c <= 400; c += 36) lines.push(streamline(c));
   return lines;
 }
-/* The gold line runs under the title, standing in for a rule, then hugs the
-   bottom of the picture */
+/* 金色的那条线：先从标题下面经过，当作一条分隔线，再贴着图的下沿走 */
 const GOLD_C = 53;
 
 export const Thumbnail: React.FC = () => {
@@ -81,7 +79,7 @@ export const Thumbnail: React.FC = () => {
           width: 960,
           height: 540,
           scale: 1.3,
-          /* Feather the frame so no edge of the footage shows */
+          /* 四周羽化，看不出画面的边 */
           maskImage: "radial-gradient(ellipse 34% 42% at 50% 50%, #000 62%, transparent 100%)",
           WebkitMaskImage: "radial-gradient(ellipse 34% 42% at 50% 50%, #000 62%, transparent 100%)",
         }}
@@ -89,7 +87,7 @@ export const Thumbnail: React.FC = () => {
       <AbsoluteFill
         name="Fade to the left"
         style={{
-          /* moves with the picture, so its left side fades the same way */
+          /* 跟着图一起挪，图的左边淡出的方式不变 */
           background: `linear-gradient(90deg, #090c12 0px, #090c12 ${512 + SHIFT + PIC}px, rgba(9,12,18,0.5) ${691 + SHIFT + PIC}px, rgba(9,12,18,0) ${845 + SHIFT + PIC}px)`,
         }}
       />
@@ -100,7 +98,7 @@ export const Thumbnail: React.FC = () => {
         style={{ position: "absolute", inset: 0 }}
       >
         <defs>
-          {/* Lines fade out behind the title and as they reach the picture */}
+          {/* 流线在标题后面和快到图的地方变淡 */}
           <linearGradient id="flowFade" x1="0" y1="0" x2={W} y2="0" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#ece6d8" stopOpacity="0.10" />
             <stop offset={at(384 + SHIFT)} stopColor="#ece6d8" stopOpacity="0.045" />
@@ -108,7 +106,7 @@ export const Thumbnail: React.FC = () => {
             <stop offset={at(922 + SHIFT + PIC)} stopColor="#ece6d8" stopOpacity="0.03" />
             <stop offset="1" stopColor="#ece6d8" stopOpacity="0.06" />
           </linearGradient>
-          {/* Clear the lines away from the picture itself */}
+          {/* 图本身的范围里不画流线 */}
           <radialGradient id="holeG" cx={FOCUS.x} cy={FOCUS.y} r={330} gradientUnits="userSpaceOnUse">
             <stop offset="0.72" stopColor="#000" />
             <stop offset="1" stopColor="#fff" />
@@ -117,7 +115,7 @@ export const Thumbnail: React.FC = () => {
             <rect width={W} height={H} fill="url(#holeG)" />
           </mask>
           <linearGradient id="goldFade" x1="0" y1="0" x2={W} y2="0" gradientUnits="userSpaceOnUse">
-            {/* starts at the title's left edge, brightens again under the picture */}
+            {/* 从标题的左边开始，到图下面再亮起来 */}
             <stop offset={at(TEXT_X + 0)} stopColor="#f3c96f" stopOpacity="0" />
             <stop offset={at(TEXT_X + 5)} stopColor="#f3c96f" stopOpacity="0.95" />
             <stop offset={at(TEXT_X + 133)} stopColor="#f3c96f" stopOpacity="0.5" />

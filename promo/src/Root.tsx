@@ -6,11 +6,13 @@ import { Flash } from "./scenes/Flash";
 import { Intro } from "./scenes/Intro";
 import { CUTS } from "./timeline";
 
+/* 时间线里某一段（按名字找）有多少帧，单独预览这一场时用 */
 const len = (name: string) => {
   const c = CUTS.find((x) => x.name === name)!;
   return c.to - c.from;
 };
 
+/* 成片：Promo 是整支视频，Thumbnail 是 YouTube 封面；Scenes 文件夹里是几场可以单独预览的镜头 */
 export const RemotionRoot: React.FC = () => {
   return (
     <>

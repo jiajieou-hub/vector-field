@@ -3,8 +3,8 @@ import { AbsoluteFill, staticFile } from "remotion";
 import { AppWindow, Backdrop } from "../components/AppWindow";
 import { Caption } from "../components/Caption";
 
-/* A screen recording in the app window, with a caption above it.
-   `zoom` lets a scene push in on part of the screen; it gets the footage as children. */
+/* 窗口里放一段录屏，上面是标题。
+   zoom：让这一场推近画面的某一部分；录屏作为 children 交给它 */
 export const WindowScene: React.FC<{
   clip: string;
   kicker: string;

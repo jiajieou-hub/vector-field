@@ -7,6 +7,7 @@ import {
 } from "remotion";
 import { SideCaption } from "../components/Caption";
 
+/* 第七章：洛伦兹吸引子的全屏画面偏右放、慢慢推近，左边是这一章的标题 */
 export const LorenzScene: React.FC = () => {
   const frame = useCurrentFrame();
   return (

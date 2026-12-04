@@ -1,7 +1,7 @@
 import { Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
 import { sans, serif } from "../theme";
 
-/* Kicker and title above the app window */
+/* 窗口上方的小标题和大标题，依次淡入、上浮 */
 export const Caption: React.FC<{ kicker: string; title: string }> = ({
   kicker,
   title,
@@ -65,7 +65,7 @@ export const Caption: React.FC<{ kicker: string; title: string }> = ({
   );
 };
 
-/* Kicker and a two-line title on the left, over full-screen footage that sits to the right */
+/* 左边的小标题和两行大标题，压在偏右放的全屏画面上；左边垫一层渐暗，字看得清 */
 export const SideCaption: React.FC<{ kicker: string; title: string }> = ({
   kicker,
   title,
