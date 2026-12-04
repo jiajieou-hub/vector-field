@@ -98,38 +98,12 @@ button{color:inherit}
 .wrap{max-width:1280px;margin:0 auto;padding-block:22px 32px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
-/* ---------- 页眉 ---------- */
-header{margin-bottom:14px}
-/* 页眉一行：标题、说明、操作；窄屏上说明换到最下面 */
-.top{display:flex;align-items:center;gap:10px 28px;flex-wrap:wrap}
-/* 能收窄：标题加签名放不下一行时，签名换到标题下面，页面不会被撑宽 */
-.brand{display:flex;align-items:baseline;gap:2px 15px;flex-wrap:wrap;min-width:0;max-width:100%;flex:0 1 auto}
-h1{font-family:var(--font-display);font-weight:600;font-size:27px;line-height:1.25;margin:0;letter-spacing:.12em;text-wrap:balance}
-html[lang="en"] h1{font-family:var(--font-ui);font-size:29px;letter-spacing:.005em}
+/* ---------- 标题旁的签名（设置窗口顶上） ---------- */
 .sig{font-style:italic;font-size:18px;color:var(--sun);letter-spacing:.02em;white-space:nowrap}
-.sub{flex:1 1 340px;min-width:0;max-width:64em;margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.6;text-wrap:pretty}
-html[lang="en"] .sub{font-style:italic;font-size:14px}
-.acts{display:flex;align-items:center;gap:9px;margin-left:auto;flex:none}
-@media (max-width:880px){.sub{order:3;flex-basis:100%}}
-/* 页眉按钮里的图标 */
+/* 顶栏按钮里的图标；.ic 是只有图标的圆按钮 */
 .act svg{width:15px;height:15px}
-/* 关于：页眉最右边的问号，点开是制作人和反馈邮箱 */
-.about{position:relative;flex:none}
 .act.ic{width:34px;padding:0;justify-content:center;border-radius:50%}
-#bAbout svg{width:18px;height:18px}
-/* 卡片挂在问号下面、右边对齐；盖住画布和面板，但在最大化的画布（z-index 50）下面 */
-.about-pop{position:absolute;top:calc(100% + 10px);right:0;z-index:40;width:300px;max-width:calc(100vw - 32px);box-sizing:border-box;
-  padding:13px 16px 15px;border-radius:16px;border:1px solid var(--glass-edge);
-  /* 和抽屉同一种深色玻璃，但底色不透明：卡片后面面板上的字不会透出来 */
-  background:var(--grain),linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.03) 60%,rgba(255,255,255,.04)),rgb(10,13,19);
-  box-shadow:inset 0 1px 0 var(--glass-hi),0 24px 48px -20px rgba(0,0,0,.95);
-  transform-origin:calc(100% - 17px) -10px;visibility:hidden;opacity:0;transform:translateY(-6px) scale(.97);
-  transition:opacity .18s ease,transform .4s var(--spring),visibility 0s linear .4s}
-.about.open .about-pop{visibility:visible;opacity:1;transform:none;transition:opacity .18s ease,transform .4s var(--spring)}
-/* 卡片里的几组：小标题、内容；组与组之间一条两端淡出的细线 */
-.about-pop dl{margin:0}
-.about-pop dt{font-size:12.5px;line-height:1.5;color:var(--ink-3);letter-spacing:.06em;margin-bottom:2px}
-.about-pop dd{margin:0}
+/* 联系我们（设置窗口里）的几组：组与组之间一条两端淡出的细线 */
 .ab-g+.ab-g{position:relative;margin-top:12px;padding-top:11px}
 .ab-g+.ab-g::before{content:"";position:absolute;top:0;left:-6px;right:-6px;height:1px;background:var(--hair)}
 .ab-who{font-size:16px;line-height:1.5;color:var(--ink);letter-spacing:.01em}
@@ -144,8 +118,6 @@ html[lang="en"] .sub{font-style:italic;font-size:14px}
 /* 只在开了统计的页面（GitHub Pages）上出现的一行说明 */
 .ab-stat{position:relative;margin:12px 0 0;padding-top:10px;font-size:12px;line-height:1.55;color:var(--ink-3);text-wrap:pretty}
 .ab-stat::before{content:"";position:absolute;top:0;left:-6px;right:-6px;height:1px;background:var(--hair)}
-/* 很窄的手机上，页眉右边三个按钮挤一挤，不伸出页面边距 */
-@media (max-width:360px){.acts{gap:6px}}
 
 /* ---------- 毛玻璃卡片 ---------- */
 .stage,.panel{border:1px solid var(--glass-edge);border-radius:18px;
@@ -156,18 +128,18 @@ html[lang="en"] .sub{font-style:italic;font-size:14px}
 
 /* ---------- 按钮：胶囊、顶部一层淡高光；悬停浮起提亮，按下回弹（参考地月之间） ---------- */
 /* 这些按钮都要 position:relative，好挂边框高光（.glow::after） */
-.act,.bb,.dm-x,.chip-s,.chips button,.dclose,#bTip,.mini,.demo-b,.sw,.eqs button{position:relative}
-.act,.bb,.dm-x,.chip-s,.chips button{
+.act,.bb,.chip-s,.chips button,.dclose,#bTip,.mini,.demo-b,.sw,.eqs button{position:relative}
+.act,.bb,.chip-s,.chips button{
   border:1px solid var(--line);background-color:rgba(255,255,255,.05);
   background-image:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,0) 58%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.22);
   transition:transform .4s var(--lift),box-shadow .4s var(--lift),background-color .25s ease,border-color .25s ease,color .25s ease,opacity .2s ease}
-:is(.act,.bb,.dm-x,.chip-s,.chips button):hover:not(:disabled){transform:translateY(-2px);color:var(--ink);border-color:rgba(255,255,255,.3);background-color:rgba(255,255,255,.1);
+:is(.act,.bb,.chip-s,.chips button):hover:not(:disabled){transform:translateY(-2px);color:var(--ink);border-color:rgba(255,255,255,.3);background-color:rgba(255,255,255,.1);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 0 0 1px rgba(255,255,255,.05),0 10px 24px -10px rgba(0,0,0,.85),0 3px 8px -3px rgba(0,0,0,.5)}
-:is(.act,.bb,.dm-x,.chip-s,.chips button,.mini,.demo-b,.sw):active:not(:disabled){transform:translateY(0) scale(.96);transition-duration:.12s}
-:is(.act,.bb,.dm-x,.chip-s,.chips button):active:not(:disabled){box-shadow:inset 0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.3)}
+:is(.act,.bb,.chip-s,.chips button,.mini,.demo-b,.sw):active:not(:disabled){transform:translateY(0) scale(.96);transition-duration:.12s}
+:is(.act,.bb,.chip-s,.chips button):active:not(:disabled){box-shadow:inset 0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.3)}
 /* 开着的状态：白边、提亮、一圈柔光 */
-.chips button.on,.chip-s.on,.mini[aria-pressed="true"],.demo-b.on,#bPen[aria-pressed="true"],.bb.bdr[aria-expanded="true"],#bAbout[aria-expanded="true"],.sw:has(input:checked){
+.chips button.on,.chip-s.on,.mini[aria-pressed="true"],.demo-b.on,#bPen[aria-pressed="true"],.bb.bdr[aria-expanded="true"],.sw:has(input:checked){
   color:#fff;border-color:rgba(255,255,255,.6);background-color:rgba(255,255,255,.11);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 14px -6px rgba(255,255,255,.7)}
 /* 页眉和设置里的按钮：和卡片一样的玻璃底 */
@@ -386,14 +358,6 @@ html[lang="en"] .sub{font-style:italic;font-size:14px}
 .bb svg{width:16px;height:16px;flex:none;transition:transform .25s ease}
 .bb.ic:hover:not(:disabled) svg{transform:scale(1.1)}
 .bb:disabled{opacity:.3;cursor:default;box-shadow:none}
-/* 暂停：实心的浅色圆键，暂停和播放图标旋转交叠（参考地月之间的播放键） */
-#bPause{width:36px;height:36px;min-width:36px;padding:0;border-radius:50%;border-color:transparent;color:#121821;background:rgba(248,246,240,.94);background-image:none;
-  box-shadow:inset 0 1px 0 #fff,0 6px 18px -6px rgba(0,0,0,.7)}
-#bPause:hover{background:#fff;color:#121821;border-color:transparent}
-#bPause svg{position:absolute;left:50%;top:50%;width:15px;height:15px;translate:-50% -50%;transition:opacity .22s ease,transform .4s var(--bounce)}
-#bPause .i-play{transform:translateX(1px)}
-#bPause:not(.paused) .i-play,#bPause.paused .i-pause{opacity:0;transform:scale(.4) rotate(-90deg)}
-#bPauseL{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:560px){.bb span{display:none}.bb,.bb.ic{width:36px;height:36px;padding:0;border-radius:50%}}
 
 /* 全屏时的卡片：从左侧滑出来，盖在图上 */
@@ -515,10 +479,7 @@ html[lang="en"] .demo-b .dd{font-style:italic}
 .dm-title{font-weight:600;font-size:15px;letter-spacing:.06em;color:var(--sun)}
 .dm-opts{display:flex;flex-wrap:wrap;gap:6px}
 .chip-s{font:inherit;font-size:13px;color:var(--ink-2);padding:3px 12px;border-radius:8px;cursor:pointer}
-.dm-x{margin-left:auto;font:inherit;font-size:13px;letter-spacing:.04em;color:var(--ink);padding:5px 14px;border-radius:10px;cursor:pointer}
 .dm-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:11px}
-.dm-lv{font-size:14px;color:var(--ink);min-width:9.5em;text-align:center;font-variant-numeric:tabular-nums lining-nums}
-.dm-play{min-width:6.6em}
 .dm-seg{display:inline-grid;margin-right:6px}
 .dm-seg button{padding:4px 12px;font-size:13px}
 .dm-txt{margin:11px 0 0;font-size:14px;line-height:1.8;color:var(--ink-2);max-width:80ch}
@@ -532,7 +493,7 @@ html[lang="en"] .dm-num .dmv em{font-style:italic}
 .dm-num .dmk b{display:inline-block;width:1.3em;font-weight:600}
 .dm-num .dmk b.ok{color:var(--sun)}
 .dm-num .dmk b.no{color:var(--bad)}
-@media (max-width:560px){.dm-lv{min-width:6.4em}.dm-play{min-width:0}.dm-seg button{padding:4px 9px}}
+@media (max-width:560px){.dm-seg button{padding:4px 9px}}
 
 /* ---------- 面板 ---------- */
 .panel{position:relative;padding:18px 18px 20px;display:flex;flex-direction:column;min-width:0}
@@ -547,7 +508,6 @@ html[lang="en"] .dm-num .dmv em{font-style:italic}
   html{scrollbar-gutter:auto}
   .wrap{box-sizing:border-box;max-width:none;height:100vh;height:100dvh;min-height:600px;display:flex;flex-direction:column;
     padding:16px max(24px,env(safe-area-inset-right,0px)) 20px max(24px,env(safe-area-inset-left,0px))}
-  header{flex:none}
   .layout{flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1fr) clamp(350px,25vw,420px);grid-template-rows:minmax(min-content,1fr);align-items:stretch}
   .stage{min-height:0}
   .view{flex:1 1 auto;min-height:260px}
@@ -609,7 +569,6 @@ html[lang="en"] .cgl{font-style:italic}
 .fx input[aria-invalid="true"]:focus{box-shadow:inset 0 1px 3px rgba(0,0,0,.35),0 0 0 3px var(--bad-soft)}
 /* 输入框下面的预览或错误：.bad 出错（原文用等宽字），.soft 有提醒但能用 */
 .parsed{font-size:13px;margin:5px 0 9px calc(var(--lw) + 10px);min-height:1.5em;line-height:1.55;color:var(--ink-3);overflow-wrap:anywhere}
-.parsed .lbl{margin-right:7px}
 .parsed code{font-family:var(--font-ui);font-size:14px;color:var(--ink-2)}
 .parsed code i{font-style:italic}
 .parsed.bad code{font-family:var(--font-mono);font-size:12.5px;color:var(--ink);white-space:pre-wrap}
@@ -911,7 +870,7 @@ input[type=range].rs-on::-moz-range-thumb{transform:scale(1.18)}
 #bClr.btn-fx svg{animation:fxRub .5s ease}
 #bPen.btn-fx svg{transform-origin:25% 80%;animation:fxWrite .5s ease}
 .mini.btn-fx svg{animation:fxLoop .6s var(--spring)}
-#bPause.btn-fx svg,.bb.fs.btn-fx svg{animation:none}
+.bb.fs.btn-fx svg{animation:none}
 
 /* ================= 侧栏滚动条藏起来（照样能滚动），内容左右对称 ================= */
 .side,.side .panel{scrollbar-width:none;-ms-overflow-style:none}
@@ -940,14 +899,6 @@ button,summary,label.sw,.seg,.chips,.cgl,.slh,.fr .fl,.fx label,.prm .pl,.cnt,.p
 #chips.rise .cgl{animation:uiFade .3s ease backwards}
 #chips.rise .chips button{animation:uiRise .36s var(--spring) backwards;animation-delay:calc(var(--i,0)*12ms)}
 #acts2.rise .mini{animation:uiRise .34s var(--spring) backwards}
-/* 二维 ↔ 三维：画面立起来或放平，再扫过一圈光 */
-.vp.sw3 canvas{transform-origin:50% 64%;animation:vfTo3 .78s var(--spring) both}
-.vp.sw2 canvas{transform-origin:50% 50%;animation:vfTo2 .66s var(--spring) both}
-@keyframes vfTo3{0%{opacity:0;transform:perspective(1200px) rotateX(64deg) scale(.8)}40%{opacity:1}100%{opacity:1;transform:none}}
-@keyframes vfTo2{0%{opacity:0;transform:perspective(1200px) rotateX(-48deg) scale(1.14)}40%{opacity:1}100%{opacity:1;transform:none}}
-.vp-ring{position:absolute;left:50%;top:52%;width:150%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;z-index:3;mix-blend-mode:screen;
-  background:radial-gradient(circle,rgba(243,201,111,0) 56%,rgba(243,201,111,.42) 60.5%,rgba(255,240,205,.16) 63%,rgba(243,201,111,0) 67%);animation:vfRing .9s cubic-bezier(.2,.8,.2,1) forwards}
-@keyframes vfRing{from{scale:.06;opacity:1}to{scale:1.15;opacity:0}}
 /* 图例卡片：画布右上角；左上角的式子卡片不再展开（探针读数改到探针的悬停卡片里） */
 .lgcard{position:absolute;right:12px;top:12px;z-index:6;width:min(256px,calc(100% - 24px));box-sizing:border-box;padding:8px 12px 7px;border-radius:12px;
   background:var(--hud);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-hi),0 16px 36px -16px rgba(0,0,0,.85);
@@ -1846,8 +1797,6 @@ function splitVector(s){
    位置的变化用 transform 来演（交给合成线程），画布那边正在重算的时候也照样流畅 */
 /* ready：页面加载完一会儿才开始演（避免开头一堆东西乱动）；hold：暂时不演（换场景淡出淡入的时候，见 sceneSwap）；st：每个元素上次的高度 */
 const SM={ready:false,hold:false,st:new WeakMap(),q:[],raf:0},SM_EASE="cubic-bezier(.22,.8,.25,1)";
-/* 整块消失时先淡出一下再收起 */
-const SMH=new Set(["msg","params","rowR","rowView","acts2","secEq"]);
 /* 系统设置了减少动态效果 */
 const smReduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* 元素占的高度，连上下外边距；没显示时为 0 */
@@ -1880,13 +1829,6 @@ if(smRO)document.querySelectorAll("#rowR,#params,#msg,#pP,#pQ,#pR,#chips,#note,#
 addEventListener("load",()=>setTimeout(()=>{SM.ready=true},700));
 /* 整组重新生成的按钮（例子、一键操作）依次浮现 */
 function smRise(el){if(!SM.ready||smReduce()||!el)return;el.classList.remove("rise");void el.offsetWidth;el.classList.add("rise");clearTimeout(el._rT);el._rT=setTimeout(()=>el.classList.remove("rise"),1100)}
-/* 二维、三维切换：画面像一张纸立起来（进三维）或放平（回二维），再加一圈金色的光扫过 */
-function vpSwap(m){
-  if(smReduce())return;const vp=document.querySelector(".vp");if(!vp)return;
-  vp.classList.remove("sw2","sw3");void vp.offsetWidth;vp.classList.add(m==="3d"?"sw3":"sw2");
-  clearTimeout(vp._swT);vp._swT=setTimeout(()=>vp.classList.remove("sw2","sw3"),950);
-  const fx=document.createElement("i");fx.className="vp-ring";fx.setAttribute("aria-hidden","true");vp.appendChild(fx);setTimeout(()=>fx.remove(),1000);
-}
 /* ================= 式子排版：KaTeX 加载好以后换成 LaTeX 排版；加载前和加载失败时用文字式子 =================
    on：KaTeX 已经可用；cache：排好的 HTML，按 LaTeX 源码缓存；sun：F 的金色（从 CSS 变量读） */
 const KX={on:false,cache:new Map(),sun:"#f3c96f"};
@@ -1925,9 +1867,8 @@ const TOUCH=matchMedia("(hover: none) and (pointer: coarse)").matches;
 const I18N={
 zh:{
   dkA:"箭头",dkS:"流线",dkP:"流动粒子",dkSL:"过探针流线",dkEQ:"平衡点",dkSep:"鞍点分界线",dkWh:"旋度小风车",
-  spd1:"粒子速度恢复到 1×",
   tNs:"箭头等长",lPs:"流动粒子",lSLs:"探针流线",lSeps:"鞍点分界线",lWhs:"旋度小风车",lTSs:"时间曲线",
-  abBtn:"关于和反馈",abBy:"制作人",abAnd:"和",abFb:"改进和建议",abNote:"发现问题或有新的想法，欢迎来信：",abCopy:"复制",abCopied:"已复制",abCopySel:"已选中，请手动复制",abSubj:"向量场画板：改进建议",abStat:"本页用 GoatCounter 匿名统计打开和保存图片的次数，不使用 cookie。",statsOff:"这个浏览器的访问不再计入统计",statsOn:"这个浏览器的访问会重新计入统计",
+  abBy:"制作人",abAnd:"和",abFb:"改进和建议",abNote:"发现问题或有新的想法，欢迎来信：",abCopy:"复制",abCopied:"已复制",abCopySel:"已选中，请手动复制",abSubj:"向量场画板：改进建议",abStat:"本页用 GoatCounter 匿名统计打开和保存图片的次数，不使用 cookie。",statsOff:"这个浏览器的访问不再计入统计",statsOn:"这个浏览器的访问会重新计入统计",
   setBtn:"设置",sdClose:"关闭",sdIntro:"简介",sdKeys:"快捷键",sdLang:"语言",sdContact:"联系我们",sdLangK:"界面语言",
   tdSet:"简介、快捷键、语言和联系方式",tdSave:"把当前画面存成 PNG 图片",tdPen:"按住拖动画一条路径，算出沿路径的功；首尾接上就算环量和通量",tdClr:"清除画好的流线和路径",
   tdA:"在网格上画箭头，指向 F 的方向，颜色表示大小。长按可以调密度",tdS:"画出整片流线，看场往哪里流",tdP:"让粒子顺着场流动。长按可以调速度",tdPp:"让粒子顺着场流动，速度在下面调",
@@ -1938,9 +1879,9 @@ zh:{
   docTitle:"向量场画板",title:"向量场画板",sub:"输入分量，看箭头、流线和粒子在场里怎么走，并当场算出散度、旋度、环量和通量。",mode2:"二维",mode3:"三维",hEx:"例子",hComp:"分量",hEq:"平衡点",helpSum:"支持的写法",
   hParams:"参数",range:"坐标范围",density:"密度",dens2:a=>"每边 "+a.d+" 个",bg:"背景",bgNone:"无",bgDiv:"散度",bgCurl:"旋度",view:"视角",lP:"流动粒子",lSpd:"粒子速度",
   lSL:"过探针的流线",lNC:"零等倾线",lEQ:"平衡点",tN:"箭头等长（只看方向）",tbPen:"画路径（P）",tbClr:"清除流线和路径（Delete）",zin:"放大（+）",zout:"缩小（−）",home:"回到默认视图（0）",
-  save:"保存图片",saved:"图片已保存",saveFail:"图片没有保存",lgMag:"大小 |F|",lgMag2:"|F|",zeroDiv:"散度处处为 0",zeroCurl:"旋度处处为 0",
+  save:"保存图片",saved:"图片已保存",saveFail:"图片没有保存",
   help:"运算 <code>+ - * / ^</code>，乘号可以省略，如 <code>2x</code>、<code>xy</code>、<code>sinx</code>。函数有 <code>sin cos tan sec exp ln lg sqrt abs atan2</code> 等（<code>ln</code> 是自然对数，<code>lg</code> 以 10 为底），<code>sin^2 x</code>、<code>|x|</code>、<code>x²</code>、<code>1e-3</code> 都能识别。常数 <code>pi</code>、<code>e</code>；<code>r</code> 是到原点的距离，<code>θ</code>（theta）是极角。<code>a b c k m</code> 和 <code>μ λ ω σ</code> 这类字母会当成参数，下面自动出现滑块。也可以直接写 LaTeX，比如 <code>\\frac{x}{x^2+y^2}</code>、<code>\\sqrt[3]{x}</code>、<code>e^{-x^2}</code>、<code>\\log_2 x</code>。在第一栏输入整个向量，如 <code>(-y, x)</code> 或 <code>\\begin{pmatrix}-y\\\\x\\end{pmatrix}</code>，按回车会拆到各栏。",
-  readAs:"理解为",probe:"探针",undef:"未定义",hint2:"拖动平移，滚轮缩放，拖红点读数；画路径工具里点一下画流线、拖动画路径。",hintPen:"画路径工具开着：点一下画一条流线（再点它的起点就删掉），按住拖动画路径。",hint3:"拖动旋转，滚轮缩放，拖红点移动探针；右上角的小坐标轴点一下就换视角。",custom:"自定义的向量场。",
+  probe:"探针",undef:"未定义",hint2:"拖动平移，滚轮缩放，拖红点读数；画路径工具里点一下画流线、拖动画路径。",hintPen:"画路径工具开着：点一下画一条流线（再点它的起点就删掉），按住拖动画路径。",hint3:"拖动旋转，滚轮缩放，拖红点移动探针；右上角的小坐标轴点一下就换视角。",custom:"自定义的向量场。",
   customShort:"自定义",rnd:"随机",rndNote:"随机拼出来的场。再点一次换一个。",fs:"全屏（F）",fsExit:"退出全屏（Esc）",canvas:"向量场图。方向键移动探针，加减号缩放，F 全屏，P 画路径",split:"已把整个向量拆到各个分量里。",
   nanAll:a=>(a.c?a.c+" ":"这个场")+"在当前范围内处处没有定义，比如 sqrt 或 ln 里面是负数。",nanSome:a=>"有 "+a.p+"% 的采样点没有定义，那里不画箭头。",vecReady:"这看起来是整个向量，按回车会自动拆到各栏。",
   pathOpen:"路径",pathClosed:"闭合路径（按逆时针算）",work:"功 ∫F·dr",length:"长度",circ:"环量 ∮F·dr",flux:"通量 ∮F·n ds",pathShort:"路径太短了，再画长一点。",
@@ -1953,16 +1894,16 @@ zh:{
   e_extraClose:a=>"多了一个“"+a.c+"”，前面没有对应的左括号",e_mismatch:a=>"“"+a.open+"”不能用“"+a.close+"”闭合",e_emptyParens:"括号里是空的",e_unexpected:a=>"这里不该出现“"+a.tok+"”",
   e_comma:"逗号只能分隔函数参数。想一次输入整个向量，就写成 (P, Q) 再按回车，会自动拆到各栏",e_arity:a=>a.f+" 需要 "+a.n+" 个参数，例如 "+a.ex,e_funcNoArg:a=>a.f+" 后面缺少自变量，例如 "+a.f+"(x)",
   e_absUnclosed:"这个绝对值符号“|”没有闭合",e_fracArgs:"\\frac 后面要跟两组花括号，例如 \\frac{a}{b}",e_logBase:"对数的底只支持 2、10 和 e，例如 \\log_2 x",e_vecCount:a=>"这里写了 "+a.n+" 个分量，但"+(a.d===2?"二":"三")+"维需要 "+a.d+" 个",
-  e_unexpectedAny:"这个式子没法识别",penBanner:"点一下画流线；拖动画路径，首尾接上算环量和通量",penDone:"完成",tip:"拖动平移，滚轮缩放；画路径工具里点一下画流线",tipClose:"知道了",keysSum:"操作和快捷键",
+  e_unexpectedAny:"这个式子没法识别",penBanner:"点一下画流线；拖动画路径，首尾接上算环量和通量",penDone:"完成",tip:"拖动平移，滚轮缩放；画路径工具里点一下画流线",tipClose:"知道了",
   keys:[{g:"拖动空白处",d:"平移；三维里是旋转"},{g:"滚轮、双指捏合",d:"缩放"},{g:"触控板双指斜着或横着滑",d:"平移；三维里是旋转"},{g:"画路径工具里点一下",d:"从这里画一条流线；再点它的起点就删掉"},{g:"拖红点",d:"移动探针，读那一点的数值"},{k:[["P"]],d:"笔工具，画路径"},{k:[["Delete"]],d:"清除流线和路径"},{k:[["0"]],d:"回到默认视图"},{k:[["F"]],d:"全屏"},{k:[["空格"]],d:"在格林、高斯、斯托克斯的演示里播放或暂停（先点一下画布）"},{k:[["←"],["→"],["↑"],["↓"]],d:"移动探针；加 Shift 是平移"},{k:[["+"],["−"]],d:"放大、缩小"},{k:[["?"]],d:"打开快捷键列表"}],
-  hDisp:"显示",hAna:"分析",style:"画法",stA:"箭头",stS:"流线",stB:"两者",lWh:"旋度小风车",tbPause:"暂停动画（空格）",tbPlay:"继续动画（空格）",aNullc:"显示零等倾线",aWheel:"打开小风车",
+  hDisp:"显示",hAna:"分析",style:"画法",stA:"箭头",stS:"流线",stB:"两者",lWh:"旋度小风车",aNullc:"显示零等倾线",aWheel:"打开小风车",
   aCurl:"旋度背景",aDiv:"散度背景",aStream:"换成流线图",aLoopCirc:"画一圈算环量",aLoopFlux:"画一圈算通量",aLoopO:"绕原点画一圈",aLoopMiss:"画一个不包住原点的圈",kStable:"稳定",kUnstable:"不稳定",
   kSaddle:"鞍点",kCenter:"中心",eqLin:"中心是按线性近似判断的。",eqCntS:a=>a.n+" 个平衡点",gOther:"其他",pathPos:"顺着场",pathNeg:"逆着场",
   curlWheel:"探针上的小风车按旋度转：转得越快，旋度越大（为了看得清，转速放大了 6 倍）。",lSep:"鞍点分界线",lTS:"时间曲线（从探针出发）",aSep:"显示分界线",aTS:"看时间曲线",aLoopPlus:"圈住正电荷",aLoopBoth:"两个都圈进去",
-  tsNote:"从探针出发，按真实时间解 dx/dt = F。拖动探针，曲线跟着变。",tsEnd:a=>"t ≈ "+a.t+" 时解跑出了范围。",bPenL:"画路径",bClrL:"清除",pauseL:"暂停",
-  playL:"继续",greenOk2:"两边相等，符合格林公式",greenBad2:"两边不相等：区域里有奇点",
-  lgDiv:"div F = ∂P/∂x + ∂Q/∂y",lgSeen:"按屏幕上看到的转向",lgDivS:"div F",lgCurlS:"curl F",zeroDivS:"div F 处处为 0",zeroCurlS:"curl F 处处为 0",lgNegD:"汇",lgPosD:"源",lgNegC:"顺时针",lgPosC:"逆时针",lgDiv3:"div F = ∂P/∂x + ∂Q/∂y + ∂R/∂z",lgCurl:"curl F = ∂Q/∂x − ∂P/∂y",capDiv:"红色往外流，蓝色往里流",capCurl:"红色逆时针转，蓝色顺时针转",only2d:"只在二维里用",curl3dSoon:"三维里暂时只有散度：旋度是一个向量，还在想怎么画",hDA:"设置",capEdit:"点一下修改式子",capMore:"展开大小图例和探针读数",capLess:"收起读数",feTitle:"输入新的向量场（回车应用，Esc 取消）",feApply:"应用",feCancel:"取消",
-  tbDrL:"显示和分析（参数、画法、背景、粒子、平衡点、零等倾线…）",drClose:"收起",hDemo:"演示",dmExit:"退出演示",dmPrev:"上一步",dmNext:"下一步",dmPlay:"播放",dmStop:"停止",dmLevel:"细分",
+  tsNote:"从探针出发，按真实时间解 dx/dt = F。拖动探针，曲线跟着变。",tsEnd:a=>"t ≈ "+a.t+" 时解跑出了范围。",bPenL:"画路径",
+  greenOk2:"两边相等，符合格林公式",greenBad2:"两边不相等：区域里有奇点",
+  lgSeen:"按屏幕上看到的转向",lgDivS:"div F",lgCurlS:"curl F",zeroDivS:"div F 处处为 0",zeroCurlS:"curl F 处处为 0",lgNegD:"汇",lgPosD:"源",lgNegC:"顺时针",lgPosC:"逆时针",only2d:"只在二维里用",hDA:"设置",capEdit:"点一下修改式子",capMore:"展开大小图例和探针读数",capLess:"收起读数",feTitle:"输入新的向量场（回车应用，Esc 取消）",feApply:"应用",feCancel:"取消",
+  tbDrL:"显示和分析（参数、画法、背景、粒子、平衡点、零等倾线…）",drClose:"收起",hDemo:"演示",dmExit:"退出演示",dmLevel:"细分",
   dmNote:"这是演示用的场。退出演示会回到原来的场。",dmShort:"演示中",dmCirc:"环量",dmFlux:"通量",pStraight:"直线",pStair:"折线",pCurve:"曲线",cCurl:"旋度为 0",cEqual:"三条路径上的积分相等",
   cLoop:"闭合回路（沿直线去、沿折线回）上的积分为 0：",dm2D:"二维",dm3D:"三维",noPot:"这个场没有势函数",dmCollapse:"收起",dmExpand:"展开",cPotYes:"存在势函数 f，使 F = ∇f",cPotNo:"没有整体的势函数",
   tPathCons:"旋度处处为 0，三条路径的积分始终相等，都等于势函数在两端的差 f(B) − f(A)。拖动 A、B 试试：在单连通区域里，与路径无关、闭合回路积分为 0、存在势函数、旋度为 0，这四条互相等价。",
@@ -1979,13 +1920,12 @@ zh:{
   k3:"每一小块的环量 ≈ (curl F · n) × 面积，加起来就是斯托克斯公式：∮∂S F·dr = ∬S curl F · dS。换一个曲面（边界不变），结果不变。",
   nBnd:"外边界",nSum:"所有小格子之和",nCancel:"内部边全部抵消",nRie:"旋度 × 面积，加起来",nRieF:"散度 × 面积，加起来",nExact:"精确的面积分",nBndS:"外表面",nSumS:"所有小立方体之和",nCancelS:"内部面全部抵消",
   nRieS:"散度 × 体积，加起来",nExactS:"精确的体积分",nBndK:"边界曲线",nSumK:"所有小块之和",nRieK:"(curl F · n) × 面积，加起来",nExactK:"直接沿边界圆周积分",nSameAny:"换哪个曲面都一样",
-  capDivL:"红色往外流（源），蓝色往里流（汇）",capCurlL:"红色逆时针转，蓝色顺时针转",tip_t:"拖动平移，双指缩放；画路径工具里点一下画流线",hint2_t:"拖动平移，双指缩放，拖红点读数；画路径工具里点一下画流线、拖动画路径。",hint3_t:"拖动旋转，双指缩放，拖红点移动探针；右上角的小坐标轴点一下就换视角。"
+  tip_t:"拖动平移，双指缩放；画路径工具里点一下画流线",hint2_t:"拖动平移，双指缩放，拖红点读数；画路径工具里点一下画流线、拖动画路径。",hint3_t:"拖动旋转，双指缩放，拖红点移动探针；右上角的小坐标轴点一下就换视角。"
 },
 en:{
   dkA:"Arrows",dkS:"Lines",dkP:"Particles",dkSL:"Probe line",dkEQ:"Equilibria",dkSep:"Separatrices",dkWh:"Wheel",
-  spd1:"Reset particle speed to 1×",
   tNs:"Equal length",lPs:"Particles",lSLs:"Probe line",lSeps:"Separatrices",lWhs:"Curl wheel",lTSs:"Time series",
-  abBtn:"About and feedback",abBy:"Made by",abAnd:"and",abFb:"Feedback",abNote:"Found a bug or have an idea? Email us:",abCopy:"Copy",abCopied:"Copied",abCopySel:"Selected; copy it manually",abSubj:"Vector Field Sketchpad feedback",abStat:"This page counts visits and image saves anonymously with GoatCounter, without cookies.",statsOff:"Visits from this browser are no longer counted",statsOn:"Visits from this browser are counted again",
+  abBy:"Made by",abAnd:"and",abFb:"Feedback",abNote:"Found a bug or have an idea? Email us:",abCopy:"Copy",abCopied:"Copied",abCopySel:"Selected; copy it manually",abSubj:"Vector Field Sketchpad feedback",abStat:"This page counts visits and image saves anonymously with GoatCounter, without cookies.",statsOff:"Visits from this browser are no longer counted",statsOn:"Visits from this browser are counted again",
   setBtn:"Settings",sdClose:"Close",sdIntro:"About",sdKeys:"Shortcuts",sdLang:"Language",sdContact:"Contact",sdLangK:"Interface language",
   tdSet:"About, shortcuts, language and contact",tdSave:"Save the current view as a PNG image",tdPen:"Drag to draw a path and get the work along it; close the loop for circulation and flux",tdClr:"Remove the streamlines and paths you drew",
   tdA:"Arrows on a grid point along F; their colour shows its size. Press and hold to change the density",tdS:"Streamlines across the view show where the field flows",tdP:"Particles drift along the field. Press and hold to change their speed",tdPp:"Particles drift along the field; set their speed below",
@@ -1999,10 +1939,9 @@ en:{
   density:"Density",dens2:a=>a.d+" per side",bg:"Background",bgNone:"None",bgDiv:"Divergence",bgCurl:"Curl",view:"Camera",lP:"Flowing particles",
   lSpd:"Particle speed",lSL:"Streamline through the probe",lNC:"Nullclines",lEQ:"Equilibria",tN:"Equal-length arrows (direction only)",
   tbPen:"Draw a path (P)",tbClr:"Clear streamlines and path (Delete)",zin:"Zoom in (+)",zout:"Zoom out (−)",home:"Reset view (0)",
-  save:"Save image",saved:"Image saved",saveFail:"The image wasn’t saved",lgMag:"magnitude |F|",lgMag2:"|F|",zeroDiv:"Divergence is 0 everywhere",
-  zeroCurl:"Curl is 0 everywhere",
+  save:"Save image",saved:"Image saved",saveFail:"The image wasn’t saved",
   help:"Operators <code>+ - * / ^</code>. Multiplication can be implicit, as in <code>2x</code>, <code>xy</code>, <code>sinx</code>. Functions include <code>sin cos tan sec exp ln lg sqrt abs atan2</code> (<code>ln</code> is the natural log, <code>lg</code> is base 10), and <code>sin^2 x</code>, <code>|x|</code>, <code>x²</code>, <code>1e-3</code> all work. Constants <code>pi</code> and <code>e</code>; <code>r</code> is the distance to the origin and <code>θ</code> (theta) is the polar angle. Letters such as <code>a b c k m</code> and <code>μ λ ω σ</code> become parameters with their own sliders. You can also type LaTeX, such as <code>\\frac{x}{x^2+y^2}</code>, <code>\\sqrt[3]{x}</code>, <code>e^{-x^2}</code> or <code>\\log_2 x</code>. Type a whole vector in the first box, like <code>(-y, x)</code> or <code>\\begin{pmatrix}-y\\\\x\\end{pmatrix}</code>, and press Enter to split it.",
-  readAs:"Read as",probe:"Probe",undef:"undef.",
+  probe:"Probe",undef:"undef.",
   hint2:"Drag to pan, scroll to zoom, drag the red dot to read values; with Draw path, click for a streamline or drag for a path.",
   hintPen:"Draw path is on: click to add a streamline (click its start again to remove it), or press and drag to draw a path.",
   hint3:"Drag to rotate, scroll to zoom, drag the red dot to move the probe; tap an axis of the little gizmo (top right) to change view.",
@@ -2034,10 +1973,10 @@ en:{
   e_fracArgs:"\\frac needs two groups in braces, like \\frac{a}{b}",e_logBase:"Only log bases 2, 10 and e are supported, like \\log_2 x",e_vecCount:a=>"You typed "+a.n+" components, but "+a.d+"D needs "+a.d,
   e_unexpectedAny:"This expression can’t be read",
   penBanner:"Click for a streamline; drag for a path; close the loop for circulation and flux",
-  penDone:"Done",tip:"Drag to pan, scroll to zoom; with Draw path, click to add a streamline",tipClose:"Got it",keysSum:"Gestures and shortcuts",
+  penDone:"Done",tip:"Drag to pan, scroll to zoom; with Draw path, click to add a streamline",tipClose:"Got it",
   keys:[{g:"Drag empty space",d:"pan (rotate in 3D)"},{g:"Mouse wheel or pinch",d:"zoom"},{g:"Two-finger swipe, starting sideways or diagonally",d:"pan (rotate in 3D)"},{g:"Click (Draw path tool)",d:"draw a streamline from there; click its start again to remove it"},{g:"Drag the red dot",d:"move the probe and read values there"},{k:[["P"]],d:"pen tool for drawing paths"},{k:[["Delete"]],d:"clear streamlines and path"},{k:[["0"]],d:"reset the view"},{k:[["F"]],d:"full screen"},{k:[["Space"]],d:"play or pause the Green, Gauss and Stokes demos (click the canvas first)"},{k:[["←"],["→"],["↑"],["↓"]],d:"move the probe; with Shift, pan"},{k:[["+"],["−"]],d:"zoom in and out"},{k:[["?"]],d:"Open this list of shortcuts"}],
-  hDisp:"Display",hAna:"Analysis",style:"Style",stA:"Arrows",stS:"Lines",stB:"Both",lWh:"Curl paddle wheel",tbPause:"Pause motion (Space)",
-  tbPlay:"Resume motion (Space)",aNullc:"Show nullclines",aWheel:"Show the paddle wheel",aCurl:"Curl background",aDiv:"Divergence background",
+  hDisp:"Display",hAna:"Analysis",style:"Style",stA:"Arrows",stS:"Lines",stB:"Both",lWh:"Curl paddle wheel",
+  aNullc:"Show nullclines",aWheel:"Show the paddle wheel",aCurl:"Curl background",aDiv:"Divergence background",
   aStream:"Streamline plot",aLoopCirc:"Draw a loop: circulation",aLoopFlux:"Draw a loop: flux",aLoopO:"Loop around the origin",
   aLoopMiss:"A loop that misses it",kStable:"stable",kUnstable:"unstable",kSaddle:"saddle",kCenter:"center",
   eqLin:"Centers are judged from the linearization.",eqCntS:a=>a.n+(a.n===1?" equilibrium":" equilibria"),gOther:"More",pathPos:"with the field",
@@ -2046,14 +1985,13 @@ en:{
   lSep:"Saddle separatrices",lTS:"Time series from the probe",aSep:"Show separatrices",aTS:"Plot over time",aLoopPlus:"Loop around +q",
   aLoopBoth:"Loop around both",
   tsNote:"Solves dx/dt = F in real time from the probe. Drag the probe and the curves follow.",
-  tsEnd:a=>"The solution leaves the range at t ≈ "+a.t+".",bPenL:"Draw path",bClrL:"Clear",pauseL:"Pause",
-  playL:"Resume",
+  tsEnd:a=>"The solution leaves the range at t ≈ "+a.t+".",bPenL:"Draw path",
   
   greenOk2:"Both sides match, as Green’s theorem says",
-  greenBad2:"The sides differ: the region contains a singularity",lgDiv:"div F = ∂P/∂x + ∂Q/∂y",lgSeen:"as it turns on your screen",lgDivS:"div F",lgCurlS:"curl F",zeroDivS:"div F = 0 everywhere",zeroCurlS:"curl F = 0 everywhere",lgNegD:"sink",lgPosD:"source",lgNegC:"cw ↻",lgPosC:"↺ ccw",lgDiv3:"div F = ∂P/∂x + ∂Q/∂y + ∂R/∂z",lgCurl:"curl F = ∂Q/∂x − ∂P/∂y",
-  capDiv:"Red flows out, blue flows in",capCurl:"Red turns ↺, blue turns ↻",only2d:"2D only",curl3dSoon:"Only divergence in 3D for now: curl is a vector, and we are still working out how to draw it",hDA:"Settings",capEdit:"Click to edit the field",capMore:"Show the magnitude scale and probe readings",capLess:"Hide the readings",feTitle:"Enter a new field (Enter to apply, Esc to cancel)",feApply:"Apply",feCancel:"Cancel",
+  greenBad2:"The sides differ: the region contains a singularity",lgSeen:"as it turns on your screen",lgDivS:"div F",lgCurlS:"curl F",zeroDivS:"div F = 0 everywhere",zeroCurlS:"curl F = 0 everywhere",lgNegD:"sink",lgPosD:"source",lgNegC:"cw ↻",lgPosC:"↺ ccw",
+  only2d:"2D only",hDA:"Settings",capEdit:"Click to edit the field",capMore:"Show the magnitude scale and probe readings",capLess:"Hide the readings",feTitle:"Enter a new field (Enter to apply, Esc to cancel)",feApply:"Apply",feCancel:"Cancel",
   tbDrL:"Display & analysis (parameters, style, background, particles, equilibria, nullclines…)",
-  drClose:"Close",hDemo:"Demos",dmExit:"Exit demo",dmPrev:"Back",dmNext:"Next",dmPlay:"Play",dmStop:"Stop",dmLevel:"Grid",
+  drClose:"Close",hDemo:"Demos",dmExit:"Exit demo",dmLevel:"Grid",
   dmNote:"This field belongs to the demo. Exiting the demo brings back your own field.",
   dmShort:"Demo",dmCirc:"Circulation",dmFlux:"Flux",pStraight:"Straight",pStair:"Staircase",pCurve:"Curve",cCurl:"Curl is 0",
   cEqual:"The three path integrals agree",
@@ -2083,8 +2021,8 @@ en:{
   nBnd:"Boundary",nSum:"Sum over all cells",nCancel:"inner edges cancel",nRie:"curl × area, summed",nRieF:"divergence × area, summed",
   nExact:"Exact area integral",nBndS:"Outer surface",nSumS:"Sum over all cubes",nCancelS:"inner faces cancel",nRieS:"divergence × volume, summed",
   nExactS:"Exact volume integral",nBndK:"Boundary curve",nSumK:"Sum over all patches",nRieK:"(curl F · n) × area, summed",
-  nExactK:"Integral straight around the circle",nSameAny:"same for every surface",capDivL:"Red flows outward (source), blue inward (sink)",
-  capCurlL:"Red turns counterclockwise, blue clockwise",tip_t:"Drag to pan, pinch to zoom; with Draw path, tap to add a streamline",
+  nExactK:"Integral straight around the circle",nSameAny:"same for every surface",
+  tip_t:"Drag to pan, pinch to zoom; with Draw path, tap to add a streamline",
   hint2_t:"Drag to pan, pinch to zoom, drag the red dot to read values; with Draw path, tap for a streamline or drag for a path.",
   hint3_t:"Drag to rotate, pinch to zoom, drag the red dot to move the probe; tap an axis of the little gizmo (top right) to change view."
 }};
@@ -2137,10 +2075,10 @@ const PRESETS={
 const DEF2=Math.max(0,PRESETS["2d"].findIndex(p=>p.id==="dipole"));
 /* 三维的几个预设视角（视角按钮、右上角的小坐标轴）：偏航角和俯仰角 */
 const VIEWS=[
-  {name:{zh:"斜视",en:"Oblique"},yaw:-2.3,pitch:0.45,rot:null},
-  {name:{zh:"俯视",en:"Top"},yaw:0,pitch:Math.PI/2,rot:false},
-  {name:{zh:"正视",en:"Front"},yaw:0,pitch:0,rot:false},
-  {name:{zh:"侧视",en:"Side"},yaw:-Math.PI/2,pitch:0,rot:false}
+  {name:{zh:"斜视",en:"Oblique"},yaw:-2.3,pitch:0.45},
+  {name:{zh:"俯视",en:"Top"},yaw:0,pitch:Math.PI/2},
+  {name:{zh:"正视",en:"Front"},yaw:0,pitch:0},
+  {name:{zh:"侧视",en:"Side"},yaw:-Math.PI/2,pitch:0}
 ];
 /* 随机场的零件 */
 const RT={"2d":["x","y","x y","x^2 - y^2","sin(y)","cos(x)","sin(x + y)","x - x^3","y - y^3","sin(x y)","cos(y)","y^2","x^2","sin(x)cos(y)"],
@@ -2507,13 +2445,6 @@ let AN=null,AF=[],STF=null;
 function fadeArrows(dur){if(G2.ok){if(!reduce&&A2.length)PENDF={list:A2,cell:S.cell,mref:S.amref||S.mref,dur};return}if(ARW&&!reduce&&S.L.arrows){AF.push({old:ARW,tg:ARW.tg,t0:performance.now(),dur});if(AF.length>3)AF.shift()}}
 /* 在带边距的大图范围里取箭头格点（格距按真正的缩放定） */
 function sample2D(){const R=S.R;return withRV(()=>sample2D0(R))}
-/* 按某个格距在现在的视图范围里取一组格点（换格点淡入淡出时，旧格距也在同样的范围里取一遍，新旧两组铺满同样的区域，不会一块浓一块淡） */
-function lattice2D(cell){
-  const v=V,fo=S.F.o,out=[],i0=Math.ceil(v.xmin/cell-0.5),i1=Math.floor(v.xmax/cell-0.5),j0=Math.ceil(v.ymin/cell-0.5),j1=Math.floor(v.ymax/cell-0.5);
-  if((i1-i0+1)*(j1-j0+1)>6000)return out;
-  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const x=(i+0.5)*cell,y=(j+0.5)*cell,f=fo(x,y),m=Math.hypot(f[0],f[1]);if(isFinite(m))out.push({x,y,vx:f[0],vy:f[1],m})}
-  return out;
-}
 /* 等着在下一次采样时淡出的那组旧箭头（WebGL 画法） */
 let PENDF=null;
 /* 在当前视图（或带边距的大图）里取格点，算参考长度、覆盖率 */
@@ -3267,8 +3198,8 @@ function computeEq0(){
   S.eq=res;
   if(prev){let bi=-1,bd=wv*0.02;res.forEach((q,i)=>{const dd=Math.hypot(q.x-prev.x,q.y-prev.y);if(dd<bd){bd=dd;bi=i}});S.eqSel=bi}
 }
-/* 稳定：特征值实部全负；不稳定：全正 */
-const isStable=ty=>ty==="snode"||ty==="sfocus",isUnstable=ty=>ty==="unode"||ty==="ufocus";
+/* 稳定：特征值实部全负（稳定结点、稳定焦点） */
+const isStable=ty=>ty==="snode"||ty==="sfocus";
 /* 平衡点标记现在的不透明度（开关淡入淡出时变化） */
 let EQA=1;
 /* 画布上的平衡点标记：稳定实心、不稳定空心、鞍点半实心、中心带一个小点、退化是菱形；选中或悬停时大一点 */
@@ -3397,18 +3328,6 @@ function roundPath(px,closed,Lpx){
     const kk=closed?K:Math.min(K,i,n-1-i);let sx=0,sy=0,sw=0;
     for(let k=-kk;k<=kk;k++){const j=closed?((i+k)%n+n)%n:i+k,q=w[k+K];sx+=P[j][0]*q;sy+=P[j][1]*q;sw+=q}
     out.push([sx/sw,sy/sw]);
-  }
-  return out;
-}
-function smooth(pts,closed){
-  const n=pts.length;if(n<5)return pts;
-  const out=pts.map(p=>p.slice());
-  for(let pass=0;pass<2;pass++){
-    const src=out.map(p=>p.slice());
-    for(let i=0;i<n;i++){
-      if(!closed&&(i===0||i===n-1))continue;
-      const a=src[(i-1+n)%n],b=src[i],c=src[(i+1)%n];out[i]=[(a[0]+2*b[0]+c[0])/4,(a[1]+2*b[1]+c[1])/4];
-    }
   }
   return out;
 }
@@ -4282,7 +4201,7 @@ function draw3DGL(dt){
 /* 投影参数（setPJ 每帧算）：画面中心 cx、cy，比例 sc，偏航角和俯仰角的 cos/sin */
 const PJ={cx:0,cy:0,sc:1,cyw:1,syw:0,cp:1,sp:0};
 /* PCAM：镜头到盒子中心的距离（以 R 为单位，透视用）；ACUT：画布画法里比它还淡的线段就不画了 */
-const PCAM=6,BALL=2.0,FOC2=1.4,NEAR0=0.9,NEAR1=2.3,ACUT=0.05,ACUT_A=0.1,AHEAD=0.22;
+const PCAM=6,ACUT=0.05;
 /* 不分配数组的投影：结果写进 PX、PY、PD、PS */
 let PX=0,PY=0,PD=0,PS=0;
 function projS(x,y,z){
@@ -4394,12 +4313,6 @@ var LV3={k:null,w:1,t:0,A:[0,0,0],s0:1};
 /* 格点的“锚”：装例子、换模式、改密度时，按当时的盒子定一次——第 0 层正好是盒子里 n×n×n 个格子的中心；
    之后缩放时锚不动，所以缩放回原来的大小，箭头也正好回到原来那 n×n×n 个位置 */
 function lv3Sp(k){return LV3.s0*Math.pow(2,((k%2)+2)%2!==0?(k+1)/2:k/2)}
-/* 开区间 (lo, hi) 里有几个整数 */
-function lv3Int(lo,hi){return Math.max(0,Math.ceil(hi-1e-9)-1-Math.floor(lo+1e-9))}
-/* 第 k 层格点在盒子里有几个点 */
-function lv3Count(k){const R=S.R,C=S.c3,A=LV3.A,s=lv3Sp(k),bcc=((k%2)+2)%2!==0;let pc=1,pb=1;
-  for(let q=0;q<3;q++){const lo=(C[q]-R-A[q])/s,hi=(C[q]+R-A[q])/s;pc*=lv3Int(lo,hi);pb*=lv3Int(lo-0.5,hi-0.5)}return pc+(bcc?pb:0)}
-function lv3Err(k){const n=S.dens["3d"];return Math.abs(Math.log2(Math.max(1,lv3Count(k))/(n*n*n)))}
 /* 取三维的箭头格点：按盒子挑层，在盒子外多取一圈（缩放、平移时边上不缺箭头），顺便统计参考值、哪些分量算不出来 */
 function sample3D(depth){
   depth=depth||0;const n=S.dens["3d"],R=S.R,C=S.c3,tg=2*R/n,ms=[],all=[];A3=[];let total=0,bad=0;const cnt=[0,0,0];
@@ -4433,11 +4346,6 @@ function sample3D(depth){
 }
 /* 多出来的那一层（不在更稀的一层里的点）现在的权重 */
 function lodWf3(){return LV3.w}
-/* 每帧：按现在盒子的大小，算出目标密度（盒子里 n×n×n 支）落在哪两层之间：稀的那层全亮，
-   密的那层多出来的点按比例淡入、长出来，盒子里看得见的箭头总量正好保持 n×n×n（和二维的做法一样）。
-   缩放多少，箭头就出现或消失多少，放大时新箭头从旧箭头之间慢慢长出来，缩小时再慢慢缩回去；停下来就不再变 */
-function lv3LogD(k){return((k%2)+2)%2===0?-1.5*k:-1.5*k-0.5}
-function lv3Step(){return false}
 /* TBH：浮在画面底部的工具栏挡住的高度；P3PAD、P3L：三维画面右边（演示卡片）、左边（全屏抽屉）现在让出的宽度，平滑地跟上目标值 */
 let TBH=0,P3PAD=0,P3L=0;
 /* MORPH：换场时箭头从旧方向转到新方向的动画；SLG：过探针的流线刚出现时的生长动画 */
@@ -5718,8 +5626,6 @@ function setTool(tool){
   bPen.setAttribute("aria-pressed",on);stage.classList.toggle("pen",on);
   if(on)showEl($("#banner"));else hideEl($("#banner"),160);updateHint();if(on)hideTip();
 }
-/* 画布上的暂停键已经去掉，粒子一直在动 */
-function setPaused(p){S.paused=false}
 /* 画路径、清除按钮能不能用 */
 function updateClr(){
   const two=S.mode==="2d";
@@ -5746,7 +5652,7 @@ function saveView(){S.views[S.mode]=S.mode==="2d"?{R:S.R,c:{x:S.c.x+padV(),y:S.c
 const TWO_ONLY=["#rowNC"];
 /* 切换二维、三维：清掉和模式有关的状态，换控件、式子、视图，重新应用式子 */
 function setMode(m){
-  const wasMode=S.mode;S.mode=m;LV3.k=null;S.eq=[];S.sep=null;S.eqSel=-1;S.eqHot=-1;camT=null;camG=null;GZH=null;ZT=null;Z3=null;AN3=null;PN=null;PI=null;PB=null;VA=null;AN=null;AF=[];STF=null;vel.yaw=vel.pitch=0;const two=m==="2d";F3=null;A3L=null;sizeLayers();clearLayers();
+  S.mode=m;LV3.k=null;S.eq=[];S.sep=null;S.eqSel=-1;S.eqHot=-1;camT=null;camG=null;GZH=null;ZT=null;Z3=null;AN3=null;PN=null;PI=null;PB=null;VA=null;AN=null;AF=[];STF=null;vel.yaw=vel.pitch=0;const two=m==="2d";F3=null;A3L=null;sizeLayers();clearLayers();
   $("#m2").classList.toggle("on",two);$("#m3").classList.toggle("on",!two);
   $("#m2").setAttribute("aria-pressed",two);$("#m3").setAttribute("aria-pressed",!two);
   stage.classList.toggle("three",!two);$("#comps").classList.toggle("d3",!two);
@@ -5790,7 +5696,6 @@ function applyLang(l){
   document.querySelectorAll("#langSeg button").forEach(b=>{const on=b.dataset.lang===l;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
   const tip=(el,k)=>{if(!el)return;el.dataset.tip=t(k);el.removeAttribute("title");el.setAttribute("aria-label",t(k))};
   tip(bPen,"tbPen");tip(bClr,"tbClr");tip(bDrL,"tbDrL");tip($("#drLx"),"drClose");tip($("#bZin"),"zin");tip($("#bZout"),"zout");tip($("#bHome"),"home");tip($("#bTip"),"tipClose");tip($("#bSet"),"setBtn");tip($("#sdX"),"sdClose");$("#setDlg").setAttribute("aria-label",t("setBtn"));aboutLang();tip($("#dmX"),"dmExit");tip($("#dmMin"),dmEl.classList.contains("min")?"dmExpand":"dmCollapse");
-  setPaused(S.paused);
   for(const s of TWO_ONLY)setDis(s,S.mode!=="2d",t("only2d"));
   renderPresets();renderViews();densLabel();updateHint();updateFS();updateLegend();updateReadout();updateClr();
   $("#eqKey").dataset.l="";renderEq();renderPathReadout();drawTS();
@@ -5910,7 +5815,7 @@ function placeDrawer(){
 }
 /* 打开、关上抽屉 */
 function setDrawer(open){
-  const was=drL.classList.contains("open");if(open)placeDrawer();
+  if(open)placeDrawer();
   drL.classList.toggle("open",open);
 stage.classList.toggle("dr-open",open);bDrL.setAttribute("aria-expanded",open?"true":"false");
   if(open)requestAnimationFrame(()=>drawTS());
@@ -5961,7 +5866,6 @@ function setHot(h){if(S.probeHot!==h){S.probeHot=h;cv.classList.toggle("near",h)
 /* 浏览时点一下（二维）：点到平衡点就选中或取消，点空白处取消选中 */
 function onTap(sx,sy,pt){
   if(S.mode!=="2d")return;
-  const pr=pt==="mouse"?9:16;
   if(S.L.equil){const i=eqAt(sx,sy,pt==="mouse"?10:18);if(i>=0){S.eqSel=S.eqSel===i?-1:i;renderEq();dirty=true;return}}
   if(S.eqSel>=0){S.eqSel=-1;renderEq()}
 }
@@ -6346,12 +6250,12 @@ function ttHTML(n){
   return o;
 }
 function ttUnlink(){if(TT.desc){TT.desc.removeAttribute("aria-describedby");TT.desc=null}}
-/* 在元素上方（放不下就放下方）显示说明；探针的说明卡片另有内容 */
+/* 在元素上方（放不下就放下方）显示说明 */
 function ttShow(n){
-  if(!n.isConnected)return;const pr=typeof PROBE_TIP!=="undefined"&&n===PROBE_TIP,html=pr?probeTipHTML():ttHTML(n);if(!html)return;
+  if(!n.isConnected)return;const html=ttHTML(n);if(!html)return;
   if(!TT.el){TT.el=document.createElement("div");TT.el.className="tt";TT.el.id="ttip";TT.el.setAttribute("role","tooltip");TT.el.hidden=true}
   const el=TT.el,host=ttHost();if(el.parentNode!==host)host.appendChild(el);
-  el.innerHTML=html;el.hidden=false;el.classList.remove("on");el.classList.toggle("tt-probe",pr);
+  el.innerHTML=html;el.hidden=false;el.classList.remove("on");
   ttPlace(n);
   ttUnlink();TT.cur=n;if(!n.hasAttribute("aria-describedby")){n.setAttribute("aria-describedby","ttip");TT.desc=n}
   void el.offsetWidth;el.classList.add("on");
@@ -6460,10 +6364,6 @@ async function copyMail(){
   clearTimeout(abT);abT=setTimeout(abReset,ok?1800:4000);
 }
 abCopy.addEventListener("click",copyMail);
-/* 探针：鼠标停在上面也弹出说明卡片（和按钮一样），移开、按下或滚轮就消失 */
-const PROBE_TIP={isConnected:true,dataset:{},hasAttribute:()=>true,setAttribute(){},removeAttribute(){},contains:()=>false,matches:()=>true,_near:false,
-  getBoundingClientRect(){const r=cv.getBoundingClientRect(),q=probeScreen(),x=r.left+q[0],y=r.top+q[1];return{left:x-9,top:y-9,right:x+9,bottom:y+9,width:18,height:18}}};
-let ptT=0;
 /* ===== 探针卡片 =====
    · 打开网页时先自己弹出来，让人知道有这么一张卡片；鼠标第一次在画布里移动（或在画布上按下）时收起——只有这一次。
    · 之后：鼠标停在探针上就显示，移开就收起；点一下探针，卡片就常驻、跟着探针走（照样可以拖动探针），
@@ -6571,7 +6471,6 @@ function loop(ts){
   const raw=ts-last,dt=Math.min(0.05,Math.max(0,raw/1000));last=ts;
   if(NMA)nmStep();
   bgStep(dt);
-  if(S.mode==="3d"&&lv3Step())sample3D();
   if(PTC.mode)ptcPlace();
   if(ZT)zoomStep(dt);
   if(Z3)zoom3Step(dt);
@@ -6629,8 +6528,7 @@ document.querySelectorAll("details").forEach(d=>{
 });
 /* 说明文字换了内容时淡入一下（例子的说明、模式下面那行提示、演示卡片里的说明） */
 for(const id of["note","hint","dmTxt"]){const el=document.getElementById(id);if(!el||!window.MutationObserver)continue;
-  /* 式子卡片只看式子本身；下面那行参数值（拖参数时一直在变）不算 */
-  const txt=()=>{if(id!=="cap")return el.textContent;let s="";el.childNodes.forEach(n=>{if(!(n.classList&&n.classList.contains("pv")))s+=n.textContent});return s};let last=txt();
+  const txt=()=>el.textContent;let last=txt();
   new MutationObserver(()=>{const tx=txt();if(tx===last||reduce)return;last=tx;el.animate([{opacity:0.15},{opacity:1}],{duration:280,easing:"ease-out"})}).observe(el,{childList:true,characterData:true,subtree:true})}
 
 /* ================= 时间曲线：从探针出发，按真实时间积分 dx/dt = F ================= */
@@ -7056,11 +6954,8 @@ function renderDemoUI(){
 }
 /* 只更新说明和数字 */
 function updateDemoInfo(){if(!DM)return;dmTxt.textContent=DM.text();dmN.innerHTML=DM.nums()}
-function dmBtn(box,html,fn,cls){const b=document.createElement("button");b.type="button";b.className="bb"+(cls?" "+cls:"");b.innerHTML=html;b.addEventListener("click",fn);box.appendChild(b);return b}
 /* 演示里用的图标：播放、暂停、重播 */
-const DICON={prev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
-  next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
-  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.2 4.9A.8.8 0 0 0 8 5.6z"/></svg>',
+const DICON={play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.2 4.9A.8.8 0 0 0 8 5.6z"/></svg>',
   pause:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>',
   replay:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg>'};
 /* 演示里的分段选择：opts 是各项的文字，cur 选中的是第几个，fn(i) 换选项 */
@@ -7663,7 +7558,7 @@ function initSeg(seg,from){
 }
 /* 边框高光：按光标到元素的距离淡入淡出，亮的位置跟着光标；先统一读位置，再统一写，避免反复排版 */
 (function(){
-  const SEL=".rim,.act,.bb,.tg,.chips button,.chip-s,.mini,.demo-b,.sw,.dm-x,.eqs button,.dclose,#bTip,.dm-ic";
+  const SEL=".rim,.act,.bb,.tg,.chips button,.chip-s,.mini,.demo-b,.sw,.eqs button,.dclose,#bTip,.dm-ic";
   let targets=[],scanT=-1e9,px=-1e4,py=-1e4,raf=0;const lv=new WeakMap();
   function scan(){const n=performance.now();if(n-scanT<600)return;scanT=n;targets=[...document.querySelectorAll(SEL)];for(const t of targets)if(!t.classList.contains("glow"))t.classList.add("glow")}
   const vpEl=document.querySelector(".vp");let lastA=0;

@@ -4,7 +4,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 
 ## What this is
 
-**Vector Field Sketchpad / 向量场画板**: an interactive 2D/3D vector-field plotter. The whole app is one self-contained file, `index.html` (~6900 lines: CSS at lines 40–928, then HTML, then one script wrapped in an IIFE). Live at https://jiajieou-hub.github.io/vector-field/ (GitHub Pages serves the repo root). MIT licensed.
+**Vector Field Sketchpad / 向量场画板**: an interactive 2D/3D vector-field plotter. The whole app is one self-contained file, `index.html` (~7600 lines: CSS at lines 40–1005, then HTML, then one script from `/*PARSER-START*/` on, wrapped in an IIFE). Live at https://jiajieou-hub.github.io/vector-field/ (GitHub Pages serves the repo root). MIT licensed.
 
 - `README.md` (English) and `README.zh-CN.md` (Chinese): user docs; example links use `#<preset-id>` hashes.
 - `docs/screenshots/`, `docs/social-preview.jpg`: README images and the repo's social preview (uploaded by hand in Settings → General).
@@ -13,7 +13,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 
 ## Working rules the owner has set
 
-- **Do not change `index.html` unless explicitly asked.** The UI defaults to English (some code comments still assume Chinese; ignore that).
+- **Do not change `index.html` unless explicitly asked.** The UI defaults to English. Code comments in `index.html` and `promo/` are in Chinese; keep new ones in Chinese.
 - Work on branch `claude/festive-gauss-75vpm7`; commit and push there. The owner opens and merges PRs. After a merge, restart the branch from `origin/main`.
 - Screenshots for docs/previews: same-size panels, content centred, whole 3D cube visible, no formula box or |F| legend in shot.
 - Prefer shorter, brisker pacing in videos.
@@ -22,7 +22,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 
 - 3D camera: `cam={yaw,pitch,zoom}`; projection in `setPJ()`/`proj()`. Pitch is unlimited (full tumbling, added in PR #4): left-right drag direction flips when upside down (`yawSign()`), preset-view animation wraps pitch the short way, box lift is `0.2*cos(pitch)`.
 - Real full screen uses the Fullscreen API with a fallback class `max` (fill window). In full screen the left drawer `#drL` holds the same Display/Analysis/Demo sections (moved, not copied).
-- Green, Gauss and Stokes demos have a play bar: each demo's timeline `tl` runs 0→1 and is advanced in `LV.tick`; `keyT` is the gold mark just before the arrows cancel; rate, loop and hold live in the shared `DPB`. Space plays or pauses these demos. The canvas pause button is gone (`setPaused` is a no-op and `S.paused` stays false). In the 3D demos, arrows far from the cube faces or the surface fade (`arrowFocus`, `FOC`).
+- Green, Gauss and Stokes demos have a play bar: each demo's timeline `tl` runs 0→1 and is advanced in `LV.tick`; `keyT` is the gold mark just before the arrows cancel; rate, loop and hold live in the shared `DPB`. Space plays or pauses these demos. The canvas pause button is gone (`S.paused` stays false; the checks on it are left in place). In the 3D demos, arrows far from the cube faces or the surface fade (`arrowFocus`, `FOC`).
 - Adaptive quality lowers particle counts when frames exceed ~20 ms, but not when the frame rate is locked at a steady 30 fps.
 - Formula inputs apply after a 350 ms debounce; presets load from the URL hash; KaTeX 0.16.11 comes from jsDelivr (SRI pinned).
 - Visits are counted with GoatCounter only on `*.github.io`; `#stats-off` / `#stats-on` opt out and back in.
