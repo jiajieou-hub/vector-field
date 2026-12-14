@@ -2105,6 +2105,8 @@ const mk=()=>{const c=document.createElement("canvas");return[c,c.getContext("2d
 const bctx=cvB.getContext("2d"),pctx=cvP.getContext("2d"),[heat,hctx]=mk();
 /* 系统设了“减少动态效果”：动画都直接跳到结尾 */
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* 手机宽度（演示卡片挪到画面下面）；matches 随窗口大小实时变化，所以只建一次 */
+const MQ_PHONE=matchMedia("(max-width:560px)");
 /* 坐标范围（半宽）能缩放到的上下限 */
 const RMIN=0.1,RMAX=100;
 /* 参数的当前值：编译出的函数从这里读（PR.a、PR.mu……） */
@@ -2237,6 +2239,8 @@ function jac(x,y,z){
   }
   return J;
 }
+/* 由雅可比矩阵得旋度 ∇×F */
+const jcurl=J=>[J[2][1]-J[1][2],J[0][2]-J[2][0],J[1][0]-J[0][1]];
 /* 按中心和范围算出二维视图：短边正好放下 [−R, R] */
 function view2D(){const sc=Math.min(W,H)/(2*S.R);return{sc,xmin:S.c.x-W/2/sc,xmax:S.c.x+W/2/sc,ymin:S.c.y-H/2/sc,ymax:S.c.y+H/2/sc}}
 /* 更新视图，vv 加一（别处靠它判断视图变了没有） */
@@ -2340,12 +2344,19 @@ function shiftOn(c,sh){if(sh){c.save();c.transform(sh[0],0,0,sh[0],sh[1],sh[2])}
 /* 和 shiftOn 配对 */
 function shiftOff(c,sh){if(sh)c.restore()}
 /* ================= 流线（RK4，沿单位方向场积分） ================= */
-/* 单位方向场 F/|F|；没定义或 |F| 几乎为 0（平衡点）时返回 null */
-function dirAt(x,y,z){
+/* udir：单位方向写进 UX、UY、UZ，大小写进 UM（不新建数组：粒子推进里调用得最多）：返回 1 正常，0 场为零，−1 没有定义。
+   NX、NY、NZ、NCOS 是 rk4u 的结果 */
+let UX=0,UY=0,UZ=0,UM=0,NX=0,NY=0,NZ=0,NCOS=0;
+function udir(x,y,z){
   const two=S.mode==="2d",f=two?S.F.o(x,y):S.F.o(x,y,z),a=f[0],b=f[1],c=two?0:f[2];
-  let m=Math.sqrt(a*a+b*b+c*c);if(m===Infinity&&isFinite(a)&&isFinite(b)&&isFinite(c))m=Math.hypot(a,b,c);
-  if(!isFinite(m)||!(m>S.mref*1e-9))return null;return[a/m,b/m,c/m];
+  let m=Math.sqrt(a*a+b*b+c*c);
+  if(m===Infinity&&isFinite(a)&&isFinite(b)&&isFinite(c))m=Math.hypot(a,b,c);
+  if(!isFinite(m))return -1;
+  if(m>0){UX=a/m;UY=b/m;UZ=c/m;UM=m;return 1}
+  return 0;
 }
+/* 单位方向场 F/|F|；没定义或 |F| 几乎为 0（平衡点）时返回 null */
+function dirAt(x,y,z){return udir(x,y,z)===1&&UM>S.mref*1e-9?[UX,UY,UZ]:null}
 /* 沿单位方向场走一步（四阶龙格—库塔），步长 h 是弧长；碰到没定义的地方返回 null */
 function rk4(p,h){
   const k1=dirAt(p[0],p[1],p[2]);if(!k1)return null;
@@ -2602,11 +2613,12 @@ function lblSprite(s,font,col,lw,al,bl){
   if(lw>0){x.globalAlpha=0.85;x.strokeText(s,ox,oy);x.globalAlpha=1}x.fillStyle=col;x.fillText(s,ox,oy);
   sp={c:m,ox,oy};LBLC.set(key,sp);return sp;
 }
+/* 画一段文字：用缓存好的文字小图（lw 是底色描边的宽度，默认不描边），位置对齐到设备像素，不发虚 */
+function sprite(c,s,x,y,lw){const sp=lblSprite(s,c.font,c.fillStyle,lw||0,c.textAlign,c.textBaseline);c.drawImage(sp.c,Math.round((x-sp.ox)*DPR)/DPR,Math.round((y-sp.oy)*DPR)/DPR,sp.c.width/DPR,sp.c.height/DPR)}
 /* 画 x、y 轴的刻度数字和轴名 x、y；轴不在画面里时数字贴在画面边上 */
 function drawLabels2D(c){
   const v=V,step=niceStep(S.R),X=sx2,Y=sy2,ax=Y(0),ay=X(0),axOn=ax>=0&&ax<=H,ayOn=ay>=0&&ay<=W;
-  const lab=(s,x,y)=>{const sp=lblSprite(s,c.font,c.fillStyle,c.lineWidth,c.textAlign,c.textBaseline);
-    c.drawImage(sp.c,Math.round((x-sp.ox)*DPR)/DPR,Math.round((y-sp.oy)*DPR)/DPR,sp.c.width/DPR,sp.c.height/DPR)};
+  const lab=(s,x,y)=>sprite(c,s,x,y,c.lineWidth);
   c.lineJoin="round";c.strokeStyle=T.stage;c.lineWidth=3.5;c.fillStyle=T.tick;c.font='10.5px "JetBrains Mono", ui-monospace, monospace';
   const ly=axOn?Math.min(ax+6,H-18):H-18;
   c.textAlign="center";c.textBaseline="top";
@@ -2777,16 +2789,6 @@ function redistribute(o,n){
    · 减到 hmax/32 还走不稳，或者碰到 NaN/∞，就是贴到了奇点：返回 false，
      粒子就地熄灭，尾巴照常褪掉，再到别处重生。
    q = [x, y, z] 原地更新；子步的点带着帧号 tag 推进 out。 */
-/* udir 把单位方向写进 UX、UY、UZ，大小写进 UM：返回 1 正常，0 场为零，−1 没有定义 */
-let UX=0,UY=0,UZ=0,UM=0,NX=0,NY=0,NZ=0,NCOS=0;
-function udir(x,y,z){
-  const two=S.mode==="2d",f=two?S.F.o(x,y):S.F.o(x,y,z),a=f[0],b=f[1],c=two?0:f[2];
-  let m=Math.sqrt(a*a+b*b+c*c);
-  if(m===Infinity&&isFinite(a)&&isFinite(b)&&isFinite(c))m=Math.hypot(a,b,c);
-  if(!isFinite(m))return -1;
-  if(m>0){UX=a/m;UY=b/m;UZ=c/m;UM=m;return 1}
-  return 0;
-}
 /* 一步 RK4，结果写进 NX、NY、NZ，一步之内方向转过的最小余弦写进 NCOS；走不稳返回 false */
 function rk4u(x,y,z,k1x,k1y,k1z,h){
   if(udir(x+k1x*h/2,y+k1y*h/2,z+k1z*h/2)!==1)return false;const k2x=UX,k2y=UY,k2z=UZ;
@@ -3091,6 +3093,8 @@ function classify3(x,y,z){
   const r=v=>Math.abs(v)<1e-9?0:v;
   return{x:r(x),y:r(y),z:r(z),type,lam:parts.join(", "),ev};
 }
+/* 一整条线（或一个面）上都是零点时（比如剪切流），退化点会成片出现，这种不标，只记下个数 */
+function dropDegen(out){const n=out.filter(q=>q.type==="degen").length;if(n<=4)return out;S.eqDeg=n;return out.filter(q=>q.type!=="degen")}
 /* 三维平衡点：在比盒子大一点的范围里撒 7×7×7 个起点，各做牛顿迭代（克拉默法则解 J·d = F，每步不超过 R/2）；
    收敛到 |F| 很小、在盒子附近、和已找到的不重合的才留下。退化的点太多（成片的零点）时不列出，只记个数；按离中心的远近排序 */
 function computeEq3(){
@@ -3114,7 +3118,7 @@ function computeEq3(){
     if(out.some(q=>Math.hypot(q.x-p[0],q.y-p[1],q.z-p[2])<mergeD))continue;
     out.push(classify3(p[0],p[1],p[2]));
   }
-  const deg=out.filter(q=>q.type==="degen");let res=out;if(deg.length>4){res=out.filter(q=>q.type!=="degen");S.eqDeg=deg.length}
+  const res=dropDegen(out);
   res.sort((p,q)=>Math.hypot(p.x-C[0],p.y-C[1],p.z-C[2])-Math.hypot(q.x-C[0],q.y-C[1],q.z-C[2]));
   S.eq=res;
 }
@@ -3191,9 +3195,7 @@ function computeEq0(){
     if(out.some(q=>Math.hypot(q.x-x,q.y-y)<mergeD))continue;
     out.push(classify(x,y));
   }
-  /* 一整条线上都是零点时（比如剪切流），退化点会成片出现，这种不标 */
-  const deg=out.filter(q=>q.type==="degen");
-  let res=out;if(deg.length>4){res=out.filter(q=>q.type!=="degen");S.eqDeg=deg.length}
+  const res=dropDegen(out);
   res.sort((p,q)=>Math.hypot(p.x-S.c.x,p.y-S.c.y)-Math.hypot(q.x-S.c.x,q.y-S.c.y));
   S.eq=res;
   if(prev){let bi=-1,bd=wv*0.02;res.forEach((q,i)=>{const dd=Math.hypot(q.x-prev.x,q.y-prev.y);if(dd<bd){bd=dd;bi=i}});S.eqSel=bi}
@@ -3455,8 +3457,8 @@ function drawPathLive(c){
 
 
 /* ================= 二维一帧 ================= */
-/* 上层画布；topVV：上层是按哪个视图画的 */
-const topx=cvT.getContext("2d");let topVV=-1;
+/* 上层画布 */
+const topx=cvT.getContext("2d");
 /* 各层画布的大小。#cv（最上面的动态层）总是整屏。用 WebGL 时（g2、g3）由整屏的 #cvW 画，粒子层缩成 1×1：
    二维 WebGL 的底层整屏、上层 1×1，三维 WebGL 的底层和上层都是 1×1。二维的 Canvas 画法里底层和上层四周各多画 OVM 像素 */
 function sizeLayers(){
@@ -3485,7 +3487,7 @@ function sizeLayers(){
   }
   const bp=OVM&&!g2?RVpr:DPR;bctx.setTransform(bp,0,0,bp,0,0);
   pctx.setTransform(pd,0,0,pd,0,0);topx.setTransform(bp,0,0,bp,0,0);
-  RV.ok=false;rvT="";topVV=-1;partOn=false;cam3K="";
+  RV.ok=false;rvT="";partOn=false;cam3K="";
 }
 /* 清空所有 2D 画布 */
 function clearLayers(){for(const c of [ctx,bctx,pctx,topx]){c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore()}}
@@ -3503,6 +3505,10 @@ function drawTop(c){
 function drawDyn(c){
   drawLabels2D(c);
   if(S.sl)drawTrace(c,S.sl,T.probe,1.8,true,toS2,150,10,true);
+  drawTop2D(c);
+}
+/* 两种画法共用的最上面几层：平衡点、正在画的路径、平衡点的说明、小风车、探针 */
+function drawTop2D(c){
   if(revOn("equil")){EQA=fadeA("equil");drawEq(c);EQA=1;c.globalAlpha=1}
   if(S.drawing)drawPathLive(c);
   if(S.L.equil)drawEqTag(c);
@@ -3631,36 +3637,52 @@ function g2NewGlyphs(tpl){
   gl.bindVertexArray(null);
   return{vao,ib,n:0,O:[0,0],cov:null,vc:tpl===G2.tA?12:6,F:null};
 }
-/* 折线变成三角形条：每个点左右各一个顶点，着色器里按屏幕上的方向往两边撑开（线宽按像素算，缩放时不变粗变细） */
-function g2FillLines(o,lines,O){
+/* 顶点、索引缓冲不够大就重新分配（多留 30%，不用每帧都分配）：nf 个 float、ni 个索引 */
+function glGrow(o,nf,ni){
+  if(!o.F||o.F.length<nf)o.F=new Float32Array(Math.ceil(nf*1.3)+16);
+  if(ni!==undefined&&(!o.I||o.I.length<ni))o.I=new Uint32Array(Math.ceil(ni*1.3)+6);
+}
+/* 一段线的四个顶点（a 起）拼成两个三角形；返回新的索引位置 */
+function quad(I,i,a){I[i]=a;I[i+1]=a+1;I[i+2]=a+2;I[i+3]=a+1;I[i+4]=a+3;I[i+5]=a+2;return i+6}
+/* 把线的前 nf 个 float 和前 ni 个索引传给显卡 */
+function glUpLines(o,nf,ni,usage){
+  const gl=G2.gl;gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER,o.vb);gl.bufferData(gl.ARRAY_BUFFER,o.F.subarray(0,nf),usage);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,o.I.subarray(0,ni),usage);
+  o.n=ni;
+}
+/* 折线变成三角形条（二维、三维共用，维数 D 看原点 O 的长度）：每个点左右各一个顶点，着色器里按屏幕上的方向往两边撑开（线宽按像素算，缩放时不变粗变细）。
+   每个顶点：本点、前点、后点（各 D 个 float，减去原点 O，避免大坐标丢精度）、a_sd（边 ±1、到线头的距离：二维虚线用，三维填 0）、颜色；
+   cs 是每个点的颜色，没有就整条用 c；rg 记每条线在索引里的范围 */
+function fillLines(o,lines,O){
+  const D=O.length,K=3*D+6,two=D===2;
   let nv=0,ni=0;for(const L of lines){const n=L.p.length;if(n>1){nv+=2*n;ni+=6*(n-1)}}
-  if(!o.F||o.F.length<nv*12)o.F=new Float32Array(Math.ceil(nv*12*1.3)+12);
-  if(!o.I||o.I.length<ni)o.I=new Uint32Array(Math.ceil(ni*1.3)+6);
-  const F=o.F,I=o.I,ox=O[0],oy=O[1];let v=0,i=0;o.rg=[];
+  glGrow(o,nv*K,ni);
+  const F=o.F,I=o.I;let v=0,i=0;o.rg=[];
   for(const L of lines){
     const P=L.p,n=P.length,i0=i;if(n<2){o.rg.push([i0,0]);continue}
     let d=0;
     for(let k=0;k<n;k++){
-      const p=P[k],q=P[k>0?k-1:0],r=P[k<n-1?k+1:n-1];if(k)d+=Math.hypot(p[0]-q[0],p[1]-q[1]);
-      const c=L.cs?L.cs[k]:L.c;
-      for(let s=-1;s<=1;s+=2){const b=v*12;F[b]=p[0]-ox;F[b+1]=p[1]-oy;F[b+2]=q[0]-ox;F[b+3]=q[1]-oy;F[b+4]=r[0]-ox;F[b+5]=r[1]-oy;F[b+6]=s;F[b+7]=d;F[b+8]=c[0];F[b+9]=c[1];F[b+10]=c[2];F[b+11]=c[3];v++}
-      if(k<n-1){const a=v-2;I[i++]=a;I[i++]=a+1;I[i++]=a+2;I[i++]=a+1;I[i++]=a+3;I[i++]=a+2}
+      const p=P[k],q=P[k>0?k-1:0],r=P[k<n-1?k+1:n-1],c=L.cs?L.cs[k]:L.c;if(two&&k)d+=Math.hypot(p[0]-q[0],p[1]-q[1]);
+      for(let s=-1;s<=1;s+=2){
+        const b=v*K;for(let j=0;j<D;j++){F[b+j]=p[j]-O[j];F[b+D+j]=q[j]-O[j];F[b+2*D+j]=r[j]-O[j]}
+        const e=b+3*D;F[e]=s;F[e+1]=d;F[e+2]=c[0];F[e+3]=c[1];F[e+4]=c[2];F[e+5]=c[3];v++;
+      }
+      if(k<n-1)i=quad(I,i,v-2);
     }
     o.rg.push([i0,i-i0]);
   }
-  const gl=G2.gl;gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER,o.vb);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,v*12),gl.DYNAMIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I.subarray(0,i),gl.DYNAMIC_DRAW);
-  o.n=i;o.O=[ox,oy];
+  glUpLines(o,v*K,i,G2.gl.DYNAMIC_DRAW);o.O=O.slice();
 }
-/* 实例数据：中心、方向（世界坐标）、长度（世界坐标）、颜色 */
-function g2FillGlyphs(o,items,O){
-  const n=items.length;if(!o.F||o.F.length<n*9)o.F=new Float32Array(Math.ceil(n*9*1.3)+9);
-  const F=o.F,ox=O[0],oy=O[1];
-  for(let k=0;k<n;k++){const it=items[k],b=k*9;F[b]=it[0]-ox;F[b+1]=it[1]-oy;F[b+2]=it[2];F[b+3]=it[3];F[b+4]=it[4];F[b+5]=it[5];F[b+6]=it[6];F[b+7]=it[7];F[b+8]=it[8]}
-  const gl=G2.gl;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,o.ib);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,n*9),gl.DYNAMIC_DRAW);
-  o.n=n;o.O=[ox,oy];
+/* 箭头的实例数据（二维、三维共用）：每个 K 个 float，前 D 个是位置（减去原点 O），后面原样（方向、长度、颜色） */
+function fillGlyphs(o,items,O,K){
+  const n=items.length,D=O.length;glGrow(o,n*K);const F=o.F;
+  for(let k=0;k<n;k++){const it=items[k],b=k*K;for(let j=0;j<K;j++)F[b+j]=j<D?it[j]-O[j]:it[j]}
+  const gl=G2.gl;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,o.ib);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,n*K),gl.DYNAMIC_DRAW);
+  o.n=n;o.O=O.slice();
 }
+/* 几条二维折线里最长的那条有多长（世界坐标） */
+function maxLen2(paths){let mx=0;for(const P of paths){let d=0;for(let k=1;k<P.length;k++)d+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);if(d>mx)mx=d}return mx}
 /* 沿折线每隔一段（屏幕上 every 像素，按建的时候的比例换成世界长度）放一个方向头 */
 function g2Heads(paths,sc,every,start,col,dirs){
   const out=[];
@@ -3675,6 +3697,12 @@ function g2Heads(paths,sc,every,start,col,dirs){
 }
 const g2c=(s,a)=>{const k=s+"|"+a;let c=G2.cols[k];if(!c){const m=String(s).trim();let r;if(m[0]==="#")r=hexToRgb(m).map(v=>v/255);else{const q=(m.match(/[\d.]+/g)||[255,255,255]).map(Number);r=[q[0]/255,q[1]/255,q[2]/255]}c=G2.cols[k]=[r[0],r[1],r[2],a]}return c};
 const g2cm=(t,a)=>{const c=cmap(t);return[c[0]/255,c[1]/255,c[2]/255,a]};
+/* 二维箭头的实例数据：maxL 最长（世界坐标），mref 参考大小，wf 两层格点交替时密的那层的透明度 */
+function g2ArrowItems(list,maxL,mref,wf){
+  const it=[];
+  for(const a of list){const w=a.c===false?wf:1;if(!(a.m>1e-12)||w<0.01)continue;const r=a.m/mref,L=maxL*nmL(r)*w,c=bgCol(Math.min(1,r),0.78);it.push([a.x,a.y,a.vx/a.m,a.vy/a.m,L,c[0],c[1],c[2],c[3]*w])}
+  return it;
+}
 /* 数据有变化才重新上传 */
 function g2Sync(){
   const g=G2,s=g.src,mw=bgMono(),O=[S.c.x,S.c.y];BGM=mw;
@@ -3683,13 +3711,11 @@ function g2Sync(){
   const ak=[S.cell,S.amref,Math.round((S.nmv||0)*1000),Math.round(mw*200),Math.round(wf*400)].join("|");
   let morphed=false;
   if(MORPH&&MORPH.mode==="2d"){
-    if(A2!==MORPH.old){const e=morphE();if(MORPH){const it=morphItems2(e);if(it){g2FillGlyphs(g.arr,it,O);g.arr.cov=null;s.a=null;morphed=true}}else s.a=null}
+    if(A2!==MORPH.old){const e=morphE();if(MORPH){const it=morphItems2(e);if(it){fillGlyphs(g.arr,it,O,9);g.arr.cov=null;s.a=null;morphed=true}}else s.a=null}
     else if(performance.now()-MORPH.born>800)MORPH=null;else morphed=true;
   }
   if(!morphed&&(s.a!==A2||s.ak!==ak)){
-    const it=[],maxL=S.cell*0.84;
-    for(const a of A2){const w=a.c===false?wf:1;if(!(a.m>1e-12)||w<0.01)continue;const r=a.m/S.amref,L=maxL*nmL(r)*w,c=bgCol(Math.min(1,r),0.78);it.push([a.x,a.y,a.vx/a.m,a.vy/a.m,L,c[0],c[1],c[2],c[3]*w])}
-    g2FillGlyphs(g.arr,it,O);g.arr.cov=S.a2cov||null;s.a=A2;s.ak=ak;s.acov=S.a2cov;
+    fillGlyphs(g.arr,g2ArrowItems(A2,S.cell*0.84,S.amref,wf),O,9);g.arr.cov=S.a2cov||null;s.a=A2;s.ak=ak;s.acov=S.a2cov;
   }
   /* 流线图（重算后旧的淡出、新的淡入；旧的没覆盖到的地方新的直接全亮，不会一块浓一块淡） */
   const stk=[S.mref,Math.round(mw*200)].join("|");
@@ -3700,27 +3726,27 @@ function g2Sync(){
     if(st&&st.lines.length){
       const lines=[];
       for(const L of st.lines){const cs=new Array(L.length);for(let k=0;k<L.length;k++)cs[k]=bgCol(Math.min(1,L[k][2]/S.mref),0.7);lines.push({p:L,cs})}
-      g2FillLines(g.st,lines,O);g.st.cov=st.cov||null;
+      fillLines(g.st,lines,O);g.st.cov=st.cov||null;
       const sc=st.sc||V.sc,every=Math.max(90,st.dsep*4.5),paths=st.lines;
       /* 箭头放在“离种子点的弧长 = 半格 + 整数格”的地方：线往两头接长、被裁短时，留下来的箭头位置都不变 */
       const sa=st.sa||[],m0=Math.min(every*0.5,st.dsep*1.6);
       const hs=g2Heads(paths,sc,every,(P,idx)=>{let tot=0;for(let k=1;k<P.length;k++)tot+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1])*sc;if(tot<every*1.4)return -tot/2;
         const Ls=sa[idx];if(Ls===undefined)return -m0;
         return -(Ls+every/2+Math.ceil((m0-Ls-every/2)/every)*every)},p=>bgCol(Math.min(1,p[2]/S.mref),0.8));
-      g2FillGlyphs(g.stH,hs,O);g.stH.cov=st.cov||null;g.stHs=clamp(st.dsep*0.3,5,9);
+      fillGlyphs(g.stH,hs,O,9);g.stH.cov=st.cov||null;g.stHs=clamp(st.dsep*0.3,5,9);
     }else{g.st.n=0;g.stH.n=0}
     s.st=S.st;s.stk=stk;
   }
   /* 零等倾线 */
   if(s.nc!==S.nc){
     const nc=S.nc;
-    if(nc){g2FillLines(g.ncq,nc.q.map(p=>({p,c:g2c(T.ncq,1)})),O);g2FillLines(g.ncp,nc.p.map(p=>({p,c:g2c(T.ncp,1)})),O)}else{g.ncq.n=g.ncp.n=0}
+    if(nc){fillLines(g.ncq,nc.q.map(p=>({p,c:g2c(T.ncq,1)})),O);fillLines(g.ncp,nc.p.map(p=>({p,c:g2c(T.ncp,1)})),O)}else{g.ncq.n=g.ncp.n=0}
     s.nc=S.nc;
   }
   /* 分界线 */
   if(s.sep!==S.sep){
     const sp=S.sep;
-    if(sp&&!sp.three&&sp.lines.length){const P=sp.lines.map(L=>L.pts),c=g2c(T.eq,0.9);g2FillLines(g.sep,P.map(p=>({p,c})),O);g2FillGlyphs(g.sepH,g2Heads(P,V.sc,150,()=>-50,g2c(T.eq,0.9)),O)}
+    if(sp&&!sp.three&&sp.lines.length){const P=sp.lines.map(L=>L.pts),c=g2c(T.eq,0.9);fillLines(g.sep,P.map(p=>({p,c})),O);fillGlyphs(g.sepH,g2Heads(P,V.sc,150,()=>-50,g2c(T.eq,0.9)),O,9)}
     else{g.sep.n=0;g.sepH.n=0}
     s.sep=S.sep;
   }
@@ -3731,17 +3757,17 @@ function g2Sync(){
     const lines=[],heads=[],c=g2c(T.pin,0.95),ch=g2c(T.pin,1);g.pinR=[];
     for(const p of S.pins){
       if(!p.tr){g.pinR.push(null);continue}
-      const gd=p.gd||420,grow=p.born&&now-p.born<gd,l0=lines.length;let mx=0;
-      for(const P of p.tr.paths){lines.push({p:P,c});let d=0;for(let k=1;k<P.length;k++)d+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);if(d>mx)mx=d}
-      g.pinR.push({l0,l1:lines.length,grow,born:p.born,len:mx,gd});
+      const gd=p.gd||420,grow=p.born&&now-p.born<gd,l0=lines.length;
+      for(const P of p.tr.paths)lines.push({p:P,c});
+      g.pinR.push({l0,l1:lines.length,grow,born:p.born,len:maxLen2(p.tr.paths),gd});
       if(!grow)heads.push(...g2Heads(p.tr.paths,V.sc,170,()=>-170*0.53,ch,p.tr.dirs));
     }
-    g2FillLines(g.pin,lines,O);g2FillGlyphs(g.pinH,heads,O);s.pk=pk;
+    fillLines(g.pin,lines,O);fillGlyphs(g.pinH,heads,O,9);s.pk=pk;
   }
   /* 过探针的流线 */
   if(s.sl!==S.sl){
     const tr=S.sl;
-    if(tr){const P=tr.paths;g2FillLines(g.sl,P.map(p=>({p,c:g2c(T.probe,1)})),O);g2FillGlyphs(g.slH,g2Heads(P,V.sc,150,()=>-150*0.53,g2c(T.probe,1),tr.dirs),O)}
+    if(tr){const P=tr.paths;fillLines(g.sl,P.map(p=>({p,c:g2c(T.probe,1)})),O);fillGlyphs(g.slH,g2Heads(P,V.sc,150,()=>-150*0.53,g2c(T.probe,1),tr.dirs),O,9)}
     else{g.sl.n=0;g.slH.n=0}
     s.sl=S.sl;
   }
@@ -3750,8 +3776,7 @@ function g2Sync(){
 function g2Particles(){
   const g=G2,o=g.part,sc=V.sc,ox=S.c.x,oy=S.c.y,col=g2c(T.particle,1),pa=(String(T.particle).match(/[\d.]+/g)||[0,0,0,0.4])[3]*1;
   let nv=0;for(const p of P){const h=p.h;if(h)nv+=2*((h.length-p.s)/3|0)}
-  if(!o.F||o.F.length<nv*12)o.F=new Float32Array(Math.ceil(nv*12*1.3)+12);
-  if(!o.I||o.I.length<nv*3)o.I=new Uint32Array(Math.ceil(nv*3*1.3)+6);
+  glGrow(o,nv*12,nv*3);
   const F=o.F,I=o.I,lim=2.2/sc,now=performance.now();let v=0,i=0;const tmp=g.tmp||(g.tmp=[]);
   for(const p of P){
     const h=p.h,len=h?h.length:0,s=p.s;if(len-s<6)continue;
@@ -3762,32 +3787,31 @@ function g2Particles(){
     for(let k=0;k<n;k++){
       const j=tmp[k],jq=tmp[k>0?k-1:0],jr=tmp[k<n-1?k+1:n-1],age=Math.min(1,(PF-h[j+2])/PH),al=pa*(0.24+0.76*(1-age))*fi;
       for(let sd=-1;sd<=1;sd+=2){const b=v*12;F[b]=h[j]-ox;F[b+1]=h[j+1]-oy;F[b+2]=h[jq]-ox;F[b+3]=h[jq+1]-oy;F[b+4]=h[jr]-ox;F[b+5]=h[jr+1]-oy;F[b+6]=sd;F[b+7]=0;F[b+8]=col[0];F[b+9]=col[1];F[b+10]=col[2];F[b+11]=al;v++}
-      if(k<n-1){const a=v-2;I[i++]=a;I[i++]=a+1;I[i++]=a+2;I[i++]=a+1;I[i++]=a+3;I[i++]=a+2}
+      if(k<n-1)i=quad(I,i,v-2);
     }
   }
-  const gl=g.gl;gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER,o.vb);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,v*12),gl.STREAM_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I.subarray(0,i),gl.STREAM_DRAW);
-  o.n=i;o.O=[ox,oy];
+  glUpLines(o,v*12,i,g.gl.STREAM_DRAW);o.O=[ox,oy];
 }
 /* “整个平面都算覆盖到”：大图范围外不另设透明度时用 */
 const COV_ALL=[-1e30,-1e30,1e30,1e30];
+/* 线和箭头共用的 uniform：画面中心、透明度、大图范围（坐标都减去上传时的原点 O）、出场进度 */
+function g2Uni(u,o,a,opt){
+  const gl=G2.gl,O=o.O,c=opt&&opt.cov||COV_ALL;
+  gl.uniform2f(u.u_c,S.c.x-O[0],S.c.y-O[1]);gl.uniform1f(u.u_a,a);gl.uniform1f(u.u_a2,opt&&opt.a2!==undefined?opt.a2:a);
+  gl.uniform4f(u.u_cov,c[0]-O[0],c[1]-O[1],c[2]-O[0],c[3]-O[1]);g2Rev(u,O,opt&&opt.rv);
+}
 /* 画一组线：w 线宽（像素），a 透明度；opt 可带 cov（大图范围）+ a2（范围外的透明度）、dash 虚线 [实, 空]、
    grow 已长出的长度（像素）、range 只画索引里的一段、rv 出场进度 */
 function g2DrawLines(o,w,a,opt){
-  if(!o.n||!(a>0))return;const gl=G2.gl,u=G2.lu,cv=opt&&opt.cov,O=o.O;
-  gl.uniform2f(u.u_c,S.c.x-O[0],S.c.y-O[1]);gl.uniform1f(u.u_w,w);gl.uniform1f(u.u_a,a);gl.uniform1f(u.u_a2,opt&&opt.a2!==undefined?opt.a2:a);
-  gl.uniform2f(u.u_dash,opt&&opt.dash?opt.dash[0]:0,opt&&opt.dash?opt.dash[1]:0);gl.uniform1f(u.u_grow,opt&&opt.grow!==undefined?opt.grow:1e9);
-  const c=cv||COV_ALL;gl.uniform4f(u.u_cov,c[0]-O[0],c[1]-O[1],c[2]-O[0],c[3]-O[1]);g2Rev(u,O,opt&&opt.rv);
+  if(!o.n||!(a>0))return;const gl=G2.gl,u=G2.lu;g2Uni(u,o,a,opt);
+  gl.uniform1f(u.u_w,w);gl.uniform2f(u.u_dash,opt&&opt.dash?opt.dash[0]:0,opt&&opt.dash?opt.dash[1]:0);gl.uniform1f(u.u_grow,opt&&opt.grow!==undefined?opt.grow:1e9);
   gl.bindVertexArray(o.vao);
   if(opt&&opt.range)gl.drawElements(gl.TRIANGLES,opt.range[1],gl.UNSIGNED_INT,opt.range[0]*4);else gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0);
 }
 /* 画一组箭头：mode 0 完整箭头、1 只画方向头；hd 箭头头大小、lw 杆宽（像素） */
 function g2DrawGlyphs(o,mode,hd,lw,a,opt){
-  if(!o.n||!(a>0))return;const gl=G2.gl,u=G2.gu,cv=opt&&opt.cov,O=o.O;
-  gl.uniform2f(u.u_c,S.c.x-O[0],S.c.y-O[1]);gl.uniform1f(u.u_mode,mode);gl.uniform1f(u.u_hd,hd);gl.uniform1f(u.u_lw,lw);
-  gl.uniform1f(u.u_a,a);gl.uniform1f(u.u_a2,opt&&opt.a2!==undefined?opt.a2:a);
-  const c=cv||COV_ALL;gl.uniform4f(u.u_cov,c[0]-O[0],c[1]-O[1],c[2]-O[0],c[3]-O[1]);g2Rev(u,O,opt&&opt.rv);
+  if(!o.n||!(a>0))return;const gl=G2.gl,u=G2.gu;g2Uni(u,o,a,opt);
+  gl.uniform1f(u.u_mode,mode);gl.uniform1f(u.u_hd,hd);gl.uniform1f(u.u_lw,lw);
   gl.bindVertexArray(o.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,o.vc,o.n);
 }
 /* WebGL 那层的一帧：先同步数据，再按层次从下往上画；切换格点、重算流线图时新旧两组交叉淡入淡出 */
@@ -3818,15 +3842,14 @@ function g2Draw(){
   GP();g2DrawGlyphs(g.pinH,1,8,0,1);
   if(revOn("sep")){const r=revA("sep");LP();g2DrawLines(g.sep,1.7,1,{rv:r});GP();g2DrawGlyphs(g.sepH,1,8,0,1,{rv:r})}
   if(S.sl){const r=revA("sl");let gr=1e9,ha=1;
-    if(SLG){const u=(now-SLG.t0)/SLG.dur;if(u>=1)SLG=null;else{const e=1-Math.pow(1-u,3);if(!S.sl._L){let mx=0;for(const P of S.sl.paths){let d=0;for(let k=1;k<P.length;k++)d+=Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);if(d>mx)mx=d}S.sl._L=mx||1}gr=e*S.sl._L*V.sc+2;ha=clamp((u-0.75)/0.25,0,1)}}
+    if(SLG){const u=(now-SLG.t0)/SLG.dur;if(u>=1)SLG=null;else{const e=1-Math.pow(1-u,3);if(!S.sl._L)S.sl._L=maxLen2(S.sl.paths)||1;gr=e*S.sl._L*V.sc+2;ha=clamp((u-0.75)/0.25,0,1)}}
     LP();g2DrawLines(g.sl,8,0.14*DIM[2],{rv:r,grow:gr});g2DrawLines(g.sl,1.8,0.95*DIM[2],{rv:r,grow:gr});GP();g2DrawGlyphs(g.slH,1,10,0,DIM[2]*ha,{rv:r})}
   gl.bindVertexArray(null);
 }
 /* 换格点时：旧格距的箭头（在现在的范围里重新取过一遍）淡出，新的一组淡入；两组铺满同样的区域 */
 function g2FadeFrom(o){
-  const g=G2,mono=S.bg!=="none",maxL=o.cell*0.84,ink=mono?g2c("rgb("+T.inkRgb+")",0.78):null,it=[];
-  const wf=lodWf();for(const a of o.list){const w=a.c===false?wf:1;if(!(a.m>1e-12)||w<0.01)continue;const r=a.m/o.mref,L=maxL*nmL(r)*w,c=bgCol(Math.min(1,r),0.78);it.push([a.x,a.y,a.vx/a.m,a.vy/a.m,L,c[0],c[1],c[2],c[3]*w])}
-  g2FillGlyphs(g.arrO,it,[S.c.x,S.c.y]);g.arrO.cell=o.cell;g.arrO.cov=null;g.af={pend:false,dur:o.dur,t0:performance.now()};
+  const g=G2;
+  fillGlyphs(g.arrO,g2ArrowItems(o.list,o.cell*0.84,o.mref,lodWf()),[S.c.x,S.c.y],9);g.arrO.cell=o.cell;g.arrO.cov=null;g.af={pend:false,dur:o.dur,t0:performance.now()};
 }
 /* 还有淡入淡出、生长动画在走：要继续出帧 */
 function g2Busy(){return !!(G2.af||STF||PINGROW)}
@@ -3865,12 +3888,7 @@ function drawOverlay2D(c){
   if(S.pins.length){c.fillStyle=T.pin;for(const p of S.pins){c.beginPath();c.arc(sx2(p.x),sy2(p.y),2.9,0,6.283);c.fill()}}
   drawPath(c);
   if(DM&&DM.draw2D)DM.draw2D(c);
-  if(revOn("equil")){EQA=fadeA("equil");drawEq(c);EQA=1;c.globalAlpha=1}
-  if(S.drawing)drawPathLive(c);
-  if(S.L.equil)drawEqTag(c);
-  const px=sx2(S.hover.x),py=sy2(S.hover.y);
-  if(revOn("wheel"))paddle(c,px,py,fadeA("wheel"));
-  probeDot(c,px,py,1);
+  drawTop2D(c);
 }
 
 /* ================= 三维 ================= */
@@ -4014,41 +4032,14 @@ function g3NewTris(){
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
   gl.bindVertexArray(null);return{vao,vb,n:0,O:[0,0,0]};
 }
-/* 三维折线 → 三角形条（同二维：每点左右两个顶点，屏幕上撑开）；cs 是每个点的颜色或整条一个颜色 */
-function g3FillLines(o,lines,O,usage){
-  let nv=0,ni=0;for(const L of lines){const n=L.p.length;if(n>1){nv+=2*n;ni+=6*(n-1)}}
-  if(!o.F||o.F.length<nv*15)o.F=new Float32Array(Math.ceil(nv*15*1.3)+15);
-  if(!o.I||o.I.length<ni)o.I=new Uint32Array(Math.ceil(ni*1.3)+6);
-  const F=o.F,I=o.I,[ox,oy,oz]=O;let v=0,i=0;
-  for(const L of lines){
-    const P=L.p,n=P.length;if(n<2)continue;
-    for(let k=0;k<n;k++){
-      const p=P[k],q=P[k>0?k-1:0],r=P[k<n-1?k+1:n-1],c=L.cs?L.cs[k]:L.c;
-      for(let s=-1;s<=1;s+=2){const b=v*15;F[b]=p[0]-ox;F[b+1]=p[1]-oy;F[b+2]=p[2]-oz;F[b+3]=q[0]-ox;F[b+4]=q[1]-oy;F[b+5]=q[2]-oz;F[b+6]=r[0]-ox;F[b+7]=r[1]-oy;F[b+8]=r[2]-oz;F[b+9]=s;F[b+10]=0;F[b+11]=c[0];F[b+12]=c[1];F[b+13]=c[2];F[b+14]=c[3];v++}
-      if(k<n-1){const a=v-2;I[i++]=a;I[i++]=a+1;I[i++]=a+2;I[i++]=a+1;I[i++]=a+3;I[i++]=a+2}
-    }
-  }
-  const gl=G2.gl;gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER,o.vb);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,v*15),usage||gl.DYNAMIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I.subarray(0,i),usage||gl.DYNAMIC_DRAW);
-  o.n=i;o.O=[ox,oy,oz];
-}
-/* 上传三维箭头的实例数据（坐标减去原点 O） */
-function g3FillGlyphs(o,items,O){
-  const n=items.length;if(!o.F||o.F.length<n*11)o.F=new Float32Array(Math.ceil(n*11*1.3)+11);
-  const F=o.F,[ox,oy,oz]=O;
-  for(let k=0;k<n;k++){const it=items[k],b=k*11;F[b]=it[0]-ox;F[b+1]=it[1]-oy;F[b+2]=it[2]-oz;F[b+3]=it[3];F[b+4]=it[4];F[b+5]=it[5];F[b+6]=it[6];F[b+7]=it[7];F[b+8]=it[8];F[b+9]=it[9];F[b+10]=it[10]}
-  const gl=G2.gl;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,o.ib);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,n*11),gl.DYNAMIC_DRAW);
-  o.n=n;o.O=[ox,oy,oz];
-}
 /* 箭头：按投影后的远近排序（远的先画），每次镜头动了都重排 */
 function g3ArrowItems(list,cell,mref){
   const tg=2*S.R/S.dens["3d"],it=[],maxL=tg*0.84,wf=lodWf3(),C=S.c3,R=S.R,band=Math.max(tg*0.5,1e-12),m3=bgS(BG3.m),dm3=bgS(Math.min(1,BG3.w+BG3.wc)),INK=T.inkRgb.split(",").map(Number),
     fw=bgS(FOC.w),fo=fw>0.001&&DM&&DM.arrowFocus?DM:null,fk=fo?fo.id+"|"+(fo.si||0)+"|"+(fo.li||0)+"|"+S.fver+"|"+S.R:"";
   for(const a of list){
     if(!(a.m>1e-12))continue;
-    const d=R-Math.max(Math.abs(a.x-C[0]),Math.abs(a.y-C[1]),Math.abs(a.z-C[2]));if(d<=0)continue;
-    const q=d>=band?1:d/band,eg=q*q*(3-2*q),wl=a.c===false?wf:1,w=wl*eg;let wa=Math.min(1,wl*2)*eg;if(w<0.01)continue;
+    const eg=edgeW3(a,C,R,band);if(eg<=0)continue;
+    const wl=a.c===false?wf:1,w=wl*eg;let wa=Math.min(1,wl*2)*eg;if(w<0.01)continue;
     if(fo){if(a._fk!==fk){a._fk=fk;const q=Math.min(1,fo.arrowFocus(a.x,a.y,a.z)/(fo.focusFall||0.6));a._fa=1-q*q*(3-2*q)}wa*=1-fw*(1-(0.13+0.87*a._fa))}
     const r=Math.min(1,a.m/mref),L=maxL*nmL(Math.pow(r,0.45))*w,c=cmap(r),cr=m3>0?[c[0]+(INK[0]-c[0])*m3,c[1]+(INK[1]-c[1])*m3,c[2]+(INK[2]-c[2])*m3]:c;
     projS(a.x,a.y,a.z);it.push([a.x,a.y,a.z,a.vx/a.m,a.vy/a.m,a.vz/a.m,L,cr[0]/255,cr[1]/255,cr[2]/255,wa*(1-0.5*dm3),PD]);
@@ -4063,33 +4054,37 @@ function g3Heads(paths,every,start,col,dirs){
       if(acc>=0&&l>1e-9){const c=typeof col==="function"?col(P[j]):col;out.push([P[j][0],P[j][1],P[j][2],sg*dx/l,sg*dy/l,sg*dz/l,0,c[0],c[1],c[2],c[3]]);acc=-every}}});
   return out;
 }
-/* 盒子：只画镜头能看到内侧的面（镜头在哪一面外侧，就不画那一面，一般剩下远处的三面），每面画浅色的墙和网格；
-   挨着画出来的面的棱画实，其余的棱画得很淡。镜头换了个八分区、范围或刻度变了才重建 */
-function g3Box(){
-  const g=G3D,R=S.R,C=S.c3,cp=CAM3,st=niceStep(R),bk=[];for(let a=0;a<3;a++)bk.push([cp[a]>C[a]-R,cp[a]<C[a]+R]);
-  const key=[R,C.join(),bk.join(),st].join("|");if(key===g.boxK)return;g.boxK=key;
-  const lo=[C[0]-R,C[1]-R,C[2]-R],hi=[C[0]+R,C[1]+R,C[2]+R],O=C.slice(),es=[],ef=[],gr=[],tri=[],ax=g2c(T.axis,1);
+/* 坐标盒子的几何（WebGL 和画布两种画法共用）。boxSides：每根轴低、高两面里，镜头在里侧、看得到内侧的是哪几面；
+   boxWalk 依次给出看得到的面 face(四个角)、面上的网格线 grid(两端)、十二条棱 edge(两端, 是否挨着看得到的面)，都是世界坐标 */
+function boxSides(){const C=S.c3,R=S.R,bk=[];for(let a=0;a<3;a++)bk.push([CAM3[a]>C[a]-R,CAM3[a]<C[a]+R]);return bk}
+function boxWalk(bk,face,grid,edge){
+  const R=S.R,C=S.c3,st=niceStep(R),lo=[C[0]-R,C[1]-R,C[2]-R],hi=[C[0]+R,C[1]+R,C[2]+R];
   const pt=(a,f,b,u,d,v)=>{const p=[0,0,0];p[a]=f;p[b]=u;p[d]=v;return p};
   const tk=a=>{const o=[];for(let i=Math.ceil((C[a]-R)/st+1e-9);i*st<C[a]+R-1e-9;i++)o.push(i*st);return o};
   for(let a=0;a<3;a++)for(let s=0;s<2;s++){
     if(!bk[a][s])continue;const b=(a+1)%3,d=(a+2)%3,f=s?hi[a]:lo[a];
-    const q0=pt(a,f,b,lo[b],d,lo[d]),q1=pt(a,f,b,hi[b],d,lo[d]),q2=pt(a,f,b,hi[b],d,hi[d]),q3=pt(a,f,b,lo[b],d,hi[d]);
-    for(const q of[q0,q1,q2,q0,q2,q3])tri.push(q[0]-O[0],q[1]-O[1],q[2]-O[2],1,1,1,0.03);
-    for(const v of tk(b))gr.push({p:[pt(a,f,b,v,d,lo[d]),pt(a,f,b,v,d,hi[d])],c:[ax[0],ax[1],ax[2],0.45]});
-    for(const v of tk(d))gr.push({p:[pt(a,f,b,lo[b],d,v),pt(a,f,b,hi[b],d,v)],c:[ax[0],ax[1],ax[2],0.45]});
+    face(pt(a,f,b,lo[b],d,lo[d]),pt(a,f,b,hi[b],d,lo[d]),pt(a,f,b,hi[b],d,hi[d]),pt(a,f,b,lo[b],d,hi[d]));
+    for(const v of tk(b))grid(pt(a,f,b,v,d,lo[d]),pt(a,f,b,v,d,hi[d]));
+    for(const v of tk(d))grid(pt(a,f,b,lo[b],d,v),pt(a,f,b,hi[b],d,v));
   }
   for(let a=0;a<3;a++){const b=(a+1)%3,d=(a+2)%3;
-    for(let sb=0;sb<2;sb++)for(let sd=0;sd<2;sd++){const u=sb?hi[b]:lo[b],v=sd?hi[d]:lo[d],L={p:[pt(a,lo[a],b,u,d,v),pt(a,hi[a],b,u,d,v)]};
-      if(bk[b][sb]||bk[d][sd]){L.c=[ax[0],ax[1],ax[2],0.95];es.push(L)}else{L.c=[ax[0],ax[1],ax[2],0.15];ef.push(L)}}}
-  g3FillLines(g.box,es,O);g3FillLines(g.boxF,ef,O);g3FillLines(g.grid,gr,O);
+    for(let sb=0;sb<2;sb++)for(let sd=0;sd<2;sd++){const u=sb?hi[b]:lo[b],v=sd?hi[d]:lo[d];edge(pt(a,lo[a],b,u,d,v),pt(a,hi[a],b,u,d,v),bk[b][sb]||bk[d][sd])}}
+}
+/* WebGL 的盒子：每面画浅色的墙和网格；挨着画出来的面的棱画实，其余的棱画得很淡。镜头换了个八分区、范围或刻度变了才重建 */
+function g3Box(){
+  const g=G3D,R=S.R,C=S.c3,bk=boxSides(),key=[R,C.join(),bk.join(),niceStep(R)].join("|");if(key===g.boxK)return;g.boxK=key;
+  const O=C.slice(),es=[],ef=[],gr=[],tri=[],ax=g2c(T.axis,1),col=a=>[ax[0],ax[1],ax[2],a];
+  boxWalk(bk,(...q)=>{for(const k of[0,1,2,0,2,3])tri.push(q[k][0]-O[0],q[k][1]-O[1],q[k][2]-O[2],1,1,1,0.03)},
+    (u,v)=>gr.push({p:[u,v],c:col(0.45)}),
+    (u,v,near)=>near?es.push({p:[u,v],c:col(0.95)}):ef.push({p:[u,v],c:col(0.15)}));
+  fillLines(g.box,es,O);fillLines(g.boxF,ef,O);fillLines(g.grid,gr,O);
   const gl=G2.gl;gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,g.walls.vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(tri),gl.DYNAMIC_DRAW);g.walls.n=tri.length/7;g.walls.O=O;
 }
 /* 三维粒子：每帧把尾迹整理成三维线上传；开着散度或旋度背景时按局部的值给尾迹染色 */
 function g3Particles(){
   const o=G3D.part,C=S.c3,ox=C[0],oy=C[1],oz=C[2],col=g2c(T.particle,1),pa=(String(T.particle).match(/[\d.]+/g)||[0,0,0,0.4])[3]*1.0,r=col[0],g=col[1],b=col[2];
   let nv=0,ni=0;for(const p of P){const h=p.h;if(!h||h.length-p.s<8)continue;const n=(h.length-p.s)/4|0;nv+=2*n;ni+=6*(n-1)}
-  if(!o.F||o.F.length<nv*15)o.F=new Float32Array(Math.ceil(nv*15*1.3)+15);
-  if(!o.I||o.I.length<ni)o.I=new Uint32Array(Math.ceil(ni*1.3)+6);
+  glGrow(o,nv*15,ni);
   const F=o.F,I=o.I,w3=BG3.w>0&&S.div3s>0?bgS(BG3.w):0,wc3=BG3.wc>0&&S.curl3s>0?bgS(BG3.wc):0;let v=0,i=0;
   const PO=T.pos.map(x=>x/255),NE=T.neg.map(x=>x/255),VX=-PJ.syw*PJ.cp,VY=-PJ.cyw*PJ.cp,VZ=PJ.sp;
   for(const p of P){
@@ -4101,13 +4096,10 @@ function g3Particles(){
       const q=j>s?j-4:j,w=j<last?j+4:j,al=Math.min(1,pa*pk*(0.3+0.7*(1-Math.min(1,(PF-h[j+3])/PH3))));
       for(let sd=-1;sd<=1;sd+=2){const k=v*15;F[k]=h[j]-ox;F[k+1]=h[j+1]-oy;F[k+2]=h[j+2]-oz;F[k+3]=h[q]-ox;F[k+4]=h[q+1]-oy;F[k+5]=h[q+2]-oz;F[k+6]=h[w]-ox;F[k+7]=h[w+1]-oy;F[k+8]=h[w+2]-oz;
         F[k+9]=sd;F[k+10]=0;F[k+11]=pr;F[k+12]=pg;F[k+13]=pb;F[k+14]=al;v++}
-      if(j<last){const a=v-2;I[i++]=a;I[i++]=a+1;I[i++]=a+2;I[i++]=a+1;I[i++]=a+3;I[i++]=a+2}
+      if(j<last)i=quad(I,i,v-2);
     }
   }
-  const gl=G2.gl;gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER,o.vb);gl.bufferData(gl.ARRAY_BUFFER,F.subarray(0,v*15),gl.STREAM_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,o.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I.subarray(0,i),gl.STREAM_DRAW);
-  o.n=i;o.O=[ox,oy,oz];
+  glUpLines(o,v*15,i,G2.gl.STREAM_DRAW);o.O=[ox,oy,oz];
 }
 /* 三维 WebGL 的数据同步：有变化才重新上传（箭头在镜头动了时也要重传，因为要按远近重新排序） */
 function g3Sync(moved){
@@ -4121,24 +4113,24 @@ function g3Sync(moved){
   /* 箭头：数据变了或者镜头动了（要重排远近）都重传 */
   let morphed=false;
   if(MORPH&&MORPH.mode==="3d"){
-    if(A3!==MORPH.old){const e=morphE();if(MORPH){const l=morphList3(e);if(l){g3FillGlyphs(g.arr,g3ArrowItems(l,S.cell,S.am3||S.mref),O);s.a=null;morphed=true}}else s.a=null}
+    if(A3!==MORPH.old){const e=morphE();if(MORPH){const l=morphList3(e);if(l){fillGlyphs(g.arr,g3ArrowItems(l,S.cell,S.am3||S.mref),O,11);s.a=null;morphed=true}}else s.a=null}
     else if(performance.now()-MORPH.born>800)MORPH=null;else morphed=true;
   }
   const ak3=[S.am3,Math.round((S.nmv||0)*1000),S.R,S.c3.join(),Math.round(lodWf3()*400),Math.round(BG3.w*100),Math.round(BG3.wc*100),Math.round(BG3.m*100),Math.round(FOC.w*100),DM&&DM.arrowFocus?DM.id+(DM.si||0)+"|"+(DM.li||0):""].join("|");
-  if(!morphed&&(moved||s.a!==A3||s.ak3!==ak3)){g3FillGlyphs(g.arr,g3ArrowItems(A3,S.cell,S.am3||S.mref),O);s.a=A3;s.ak3=ak3}
-  if(F3&&(moved||s.f3!==F3)){g3FillGlyphs(g.arrO,g3ArrowItems(F3.list,F3.cell,F3.mref),O);g.arrO.cell=F3.cell;s.f3=F3}
+  if(!morphed&&(moved||s.a!==A3||s.ak3!==ak3)){fillGlyphs(g.arr,g3ArrowItems(A3,S.cell,S.am3||S.mref),O,11);s.a=A3;s.ak3=ak3}
+  if(F3&&(moved||s.f3!==F3)){fillGlyphs(g.arrO,g3ArrowItems(F3.list,F3.cell,F3.mref),O,11);g.arrO.cell=F3.cell;s.f3=F3}
   /* 流线图（重算后旧的淡出、新的淡入） */
   /* 流线的颜色也一样：选了散度或旋度就在彩色和单色之间过渡 */
   const mS=bgS(BG3.m),mk=Math.round(mS*50),inkL=g2c("rgb("+T.inkRgb+")",0.7),inkH=g2c("rgb("+T.inkRgb+")",0.8),mix=(c,k)=>mS<=0?c:[c[0]+(k[0]-c[0])*mS,c[1]+(k[1]-c[1])*mS,c[2]+(k[2]-c[2])*mS,c[3]+(k[3]-c[3])*mS];
+  const stUp=(lst,o,oh)=>{const lines=[],heads=[];for(const L of lst){const c=mix(g2cm(Math.min(1,L.m/S.mref),0.85),inkL);lines.push({p:L.pts,c});heads.push(...g3Heads([L.pts],100,-50,mix(g2cm(Math.min(1,L.m/S.mref),0.92),inkH)))}
+    fillLines(o,lines,O);fillGlyphs(oh,heads,O,11)};
   if(s.st!==S.st3||s.stm!==mk){
-    if(S.st3&&S.st3.length){const lines=[],heads=[];for(const L of S.st3){const c=mix(g2cm(Math.min(1,L.m/S.mref),0.85),inkL);lines.push({p:L.pts,c});heads.push(...g3Heads([L.pts],100,-50,mix(g2cm(Math.min(1,L.m/S.mref),0.92),inkH)))}
-      g3FillLines(g.st,lines,O);g3FillGlyphs(g.stH,heads,O)}else{g.st.n=0;g.stH.n=0}
+    if(S.st3&&S.st3.length)stUp(S.st3,g.st,g.stH);else{g.st.n=0;g.stH.n=0}
     s.st=S.st3;s.stm=mk;
   }
-  if(ST3F&&(s.sto!==ST3F||s.stmo!==mk)){const lst=ST3F.old||[];const lines=[],heads=[];for(const L of lst){const c=mix(g2cm(Math.min(1,L.m/S.mref),0.85),inkL);lines.push({p:L.pts,c});heads.push(...g3Heads([L.pts],100,-50,mix(g2cm(Math.min(1,L.m/S.mref),0.92),inkH)))}
-    g3FillLines(g.stO,lines,O);g3FillGlyphs(g.stHO,heads,O);s.sto=ST3F;s.stmo=mk}
+  if(ST3F&&(s.sto!==ST3F||s.stmo!==mk)){stUp(ST3F.old||[],g.stO,g.stHO);s.sto=ST3F;s.stmo=mk}
   /* 过探针的流线 */
-  if(s.sl!==S.sl){const tr=S.sl;if(tr){const P=tr.d||tr.paths;g3FillLines(g.sl,P.map(p=>({p,c:g2c(T.probe,1)})),O);g3FillGlyphs(g.slH,g3Heads(P,150,-80,g2c(T.probe,1),tr.dirs),O)}else{g.sl.n=0;g.slH.n=0}s.sl=S.sl}
+  if(s.sl!==S.sl){const tr=S.sl;if(tr){const P=tr.d||tr.paths;fillLines(g.sl,P.map(p=>({p,c:g2c(T.probe,1)})),O);fillGlyphs(g.slH,g3Heads(P,150,-80,g2c(T.probe,1),tr.dirs),O,11)}else{g.sl.n=0;g.slH.n=0}s.sl=S.sl}
 }
 /* 投影用的公共 uniform：盒子中心、半边长、镜头距离、屏幕比例、深度范围、转角的 cos/sin、画面中心、背景色 */
 function g3Uni(u){
@@ -4147,18 +4139,22 @@ function g3Uni(u){
   gl.uniform1f(u.u_dn,DN);gl.uniform1f(u.u_df,DF);gl.uniform4f(u.u_rot,PJ.cyw,PJ.syw,PJ.cp,PJ.sp);gl.uniform2f(u.u_pc,PJ.cx,PJ.cy);gl.uniform2f(u.u_half,W/2,H/2);
   const f=T.fogRgb||[16,22,32];gl.uniform3f(u.u_fog,f[0]/255,f[1]/255,f[2]/255);
 }
+/* 三维线和箭头共用的 uniform：盒子中心、裁剪范围（盒子稍放大一点；坐标都减去上传时的原点 O）、出场进度 */
+function g3Clip(u,o,clip,rv){
+  const gl=G2.gl,O=o.O,C=S.c3,e=S.R*1.001;
+  gl.uniform3f(u.u_C,C[0]-O[0],C[1]-O[1],C[2]-O[2]);gl.uniform1f(u.u_clip,clip?1:0);
+  gl.uniform3f(u.u_lo,C[0]-e-O[0],C[1]-e-O[1],C[2]-e-O[2]);gl.uniform3f(u.u_hi,C[0]+e-O[0],C[1]+e-O[1],C[2]+e-O[2]);g3Rev(u,O,rv);
+}
 /* 画一组三维线：wsc 线宽随远近变；cue 按深度变淡的方式（见 L3_VS）；clip 裁掉盒子外的部分；rv 出场进度 */
 function g3Lines(o,w,wsc,cue,a,clip,rv){
-  if(!o.n||!(a>0))return;const gl=G2.gl,u=G3D.lu,O=o.O,C=S.c3,R=S.R;
-  gl.uniform3f(u.u_C,C[0]-O[0],C[1]-O[1],C[2]-O[2]);gl.uniform1f(u.u_w,w);gl.uniform1f(u.u_wsc,wsc?1:0);gl.uniform1f(u.u_cue,cue);gl.uniform1f(u.u_a,a);
-  gl.uniform1f(u.u_clip,clip?1:0);const e=R*1.001;gl.uniform3f(u.u_lo,C[0]-e-O[0],C[1]-e-O[1],C[2]-e-O[2]);gl.uniform3f(u.u_hi,C[0]+e-O[0],C[1]+e-O[1],C[2]+e-O[2]);g3Rev(u,O,rv);
+  if(!o.n||!(a>0))return;const gl=G2.gl,u=G3D.lu;g3Clip(u,o,clip,rv);
+  gl.uniform1f(u.u_w,w);gl.uniform1f(u.u_wsc,wsc?1:0);gl.uniform1f(u.u_cue,cue);gl.uniform1f(u.u_a,a);
   gl.bindVertexArray(o.vao);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_INT,0);
 }
 /* 画一组三维箭头（总是裁到盒子里）：mode 见 G3_VS */
 function g3Glyphs(o,mode,hd,lw,a,rv){
-  if(!o.n||!(a>0))return;const gl=G2.gl,u=G3D.gu,O=o.O,C=S.c3,e=S.R*1.001;
-  gl.uniform3f(u.u_C,C[0]-O[0],C[1]-O[1],C[2]-O[2]);gl.uniform1f(u.u_mode,mode);gl.uniform1f(u.u_hd,hd);gl.uniform1f(u.u_lw,lw);gl.uniform1f(u.u_a,a);
-  gl.uniform1f(u.u_clip,1);gl.uniform3f(u.u_lo,C[0]-e-O[0],C[1]-e-O[1],C[2]-e-O[2]);gl.uniform3f(u.u_hi,C[0]+e-O[0],C[1]+e-O[1],C[2]+e-O[2]);g3Rev(u,O,rv);
+  if(!o.n||!(a>0))return;const gl=G2.gl,u=G3D.gu;g3Clip(u,o,true,rv);
+  gl.uniform1f(u.u_mode,mode);gl.uniform1f(u.u_hd,hd);gl.uniform1f(u.u_lw,lw);gl.uniform1f(u.u_a,a);
   gl.bindVertexArray(o.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,o.vc,o.n);
 }
 /* 三维 WebGL 那层的一帧：墙 → 网格和棱 → 粒子 → 流线图 → 方向头和箭头 → 过探针的流线 */
@@ -4313,6 +4309,8 @@ var LV3={k:null,w:1,t:0,A:[0,0,0],s0:1};
 /* 格点的“锚”：装例子、换模式、改密度时，按当时的盒子定一次——第 0 层正好是盒子里 n×n×n 个格子的中心；
    之后缩放时锚不动，所以缩放回原来的大小，箭头也正好回到原来那 n×n×n 个位置 */
 function lv3Sp(k){return LV3.s0*Math.pow(2,((k%2)+2)%2!==0?(k+1)/2:k/2)}
+/* 箭头靠盒子边的淡出：离最近的面不到 band 时按平滑曲线从 1 降到 0，盒子外是 0 */
+function edgeW3(a,C,R,band){const d=R-Math.max(Math.abs(a.x-C[0]),Math.abs(a.y-C[1]),Math.abs(a.z-C[2]));if(d<=0)return 0;const q=d>=band?1:d/band;return q*q*(3-2*q)}
 /* 取三维的箭头格点：按盒子挑层，在盒子外多取一圈（缩放、平移时边上不缺箭头），顺便统计参考值、哪些分量算不出来 */
 function sample3D(depth){
   depth=depth||0;const n=S.dens["3d"],R=S.R,C=S.c3,tg=2*R/n,ms=[],all=[];A3=[];let total=0,bad=0;const cnt=[0,0,0];
@@ -4335,7 +4333,7 @@ function sample3D(depth){
   /* 盒子里两层各有多少（靠墙的按淡出的程度打折）：稀的一层全亮，密的一层多出来的按比例 w 出现，合起来正好 n×n×n；
      一层整个都显示了还不够，就换更密的一层；稀的一层单独都嫌多，就换更稀的一层。换的那一刻，看得见的箭头完全一样 */
   {let Bw=0,Ew=0;const band=Math.max(0.5*tg,1e-12),T=n*n*n;
-   for(const a of A3){const d=R-Math.max(Math.abs(a.x-C[0]),Math.abs(a.y-C[1]),Math.abs(a.z-C[2]));if(d<=0)continue;const q=d>=band?1:d/band,e=q*q*(3-2*q);if(a.c===false)Ew+=e;else Bw+=e}
+   for(const a of A3){const e=edgeW3(a,C,R,band);if(a.c===false)Ew+=e;else Bw+=e}
    if(depth<4){if(T>Bw+Ew+1e-6){LV3.k--;return sample3D(depth+1)}if(T<Bw-1e-6){LV3.k++;return sample3D(depth+1)}}
    LV3.w=Ew>1e-9?Math.max(0,Math.min(1,(T-Bw)/Ew)):1}
   const m0=pct(ms.length>8?ms:all.length?all:[1],0.9);
@@ -4392,7 +4390,7 @@ function morphPairs(M,list){
 /* 二维换场动画的一帧：每对箭头的方向按角度插值，长度、颜色按比例插值，直接得到上传给显卡的实例数据 */
 function morphItems2(e){
   const M=MORPH;if(!M.pairs){M.pairs=morphPairs(M,A2);if(!M.pairs){MORPH=null;fadeArrows(450);return null}}
-  const mono=S.bg!=="none",ink=mono?g2c("rgb("+T.inkRgb+")",0.78):null,maxL=S.cell*0.84,it=[],wf2=lodWf();
+  const maxL=S.cell*0.84,it=[],wf2=lodWf();
   for(const[a,b]of M.pairs){
     const ra=a&&a.m>1e-12?Math.min(1,a.m/M.mref):0,rb=b&&b.m>1e-12?Math.min(1,b.m/(S.amref||S.mref)):0;
     const ta=a&&a.m>1e-12?Math.atan2(a.vy,a.vx):null,tb=b&&b.m>1e-12?Math.atan2(b.vy,b.vx):null;
@@ -4523,10 +4521,8 @@ function revKeys(){
     RK3={vk,b};
   }
 }
-/* 三维画面右边要给演示卡片让出的宽度 */
-const rightPad3=()=>demoPad();
-/* 让出的宽度还在变：继续出帧 */
-const padBusy3=()=>S.mode==="3d"&&(Math.abs(rightPad3()-P3PAD)>0.3||Math.abs(drawerPad()-P3L)>0.3);
+/* 三维画面左右让出的宽度（右边给演示卡片 demoPad，左边给全屏时的抽屉 drawerPad）还在变：继续出帧 */
+const padBusy3=()=>S.mode==="3d"&&(Math.abs(demoPad()-P3PAD)>0.3||Math.abs(drawerPad()-P3L)>0.3);
 /* 演示时把场本身压暗一些（箭头和流线图、流动粒子、过探针的流线各一档），演示的图形更清楚；进出演示时平滑过渡 */
 const DIM=[1,1,1];
 /* [箭头和流线图, 粒子, 过探针的流线] 在当前演示里的亮度 */
@@ -4546,11 +4542,7 @@ function setPJ(){
   PJ.cyw=Math.cos(cam.yaw);PJ.syw=Math.sin(cam.yaw);PJ.cp=Math.cos(cam.pitch);PJ.sp=Math.sin(cam.pitch);
 }
 /* 世界坐标 → [屏幕 x, 屏幕 y, 深度（越大越近）, 透视比例] */
-function proj(x,y,z){
-  x=(x-S.c3[0])/S.R;y=(y-S.c3[1])/S.R;z=(z-S.c3[2])/S.R;
-  const x1=x*PJ.cyw-y*PJ.syw,y1=x*PJ.syw+y*PJ.cyw,y2=y1*PJ.cp-z*PJ.sp,z2=y1*PJ.sp+z*PJ.cp,d=-y2,s=PCAM/(PCAM-d);
-  return[PJ.cx+x1*PJ.sc*s,PJ.cy-z2*PJ.sc*s,d,s];
-}
+function proj(x,y,z){projS(x,y,z);return[PX,PY,PD,PS]}
 /* 三维粒子走一帧：走出盒子、走不动或到寿命就在别处重生；开着散度或旋度背景时，顺便把粒子所在处的值平滑地记下来（染色用） */
 function stepParticles3D(dt){
   PF++;
@@ -4574,7 +4566,7 @@ function camGoal(){return camG||(camG={yaw:cam.yaw,pitch:cam.pitch,zoom:cam.zoom
 const yawSign=()=>Math.cos((camG||cam).pitch)<0?-1:1;
 /* 每帧：左右让出的宽度平滑跟上；有预设视角的动画（camT）就转过去；松手后按惯性继续转并慢慢停下；镜头跟上 camG */
 function moveCamera(dt){
-  {const tg=S.mode==="3d"?rightPad3():0;if(Math.abs(tg-P3PAD)>0.3){P3PAD+=(tg-P3PAD)*(reduce?1:1-Math.exp(-dt/0.12));dirty=true}else P3PAD=tg}
+  {const tg=S.mode==="3d"?demoPad():0;if(Math.abs(tg-P3PAD)>0.3){P3PAD+=(tg-P3PAD)*(reduce?1:1-Math.exp(-dt/0.12));dirty=true}else P3PAD=tg}
   {const tg=S.mode==="3d"?drawerPad():0;if(Math.abs(tg-P3L)>0.3){P3L+=(tg-P3L)*(reduce?1:1-Math.exp(-dt/0.12));dirty=true}else P3L=tg}
   if(camT){camG=null;
     const k=1-Math.exp(-dt*7),dy=wrapAng(camT.yaw-cam.yaw),dp=wrapAng(camT.pitch-cam.pitch);
@@ -4633,13 +4625,11 @@ function computeStream3D(){
 /* CAM3：镜头在世界坐标里的位置；NB3：按远近分几层；DN、DF：盒子八个角里最近、最远的深度（WebGL 画法也用它做深度提示）。
    近亮远暗很要紧：一团半透明的线转起来，人眼分不清哪边在前、往哪边转，这是“转晕”的主要原因之一 */
 const CAM3=[0,0,0],NB3=8;let DN=1.7,DF=-1.7;
-/* "#rgb" 或 "#rrggbb" → [r, g, b] */
-const hexRgb=h=>{h=String(h).trim().replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");const n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255]};
 /* 每帧：算镜头位置、盒子的深度范围；第一次用时算雾色（舞台底色往亮色偏 60%） */
 function cam3Setup(){
   const R=S.R,C=S.c3,F=PCAM;CAM3[0]=C[0]-R*F*PJ.cp*PJ.syw;CAM3[1]=C[1]-R*F*PJ.cp*PJ.cyw;CAM3[2]=C[2]+R*F*PJ.sp;
   DN=-1e9;DF=1e9;for(const a of[-1,1])for(const b of[-1,1])for(const d of[-1,1]){projS(C[0]+a*R,C[1]+b*R,C[2]+d*R);if(PD>DN)DN=PD;if(PD<DF)DF=PD}
-  if(!T.fogRgb){const a=hexRgb(T.stage),b=hexRgb(T.stageHi);T.fogRgb=[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*0.6))}
+  if(!T.fogRgb){const a=hexToRgb(T.stage),b=hexToRgb(T.stageHi);T.fogRgb=[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*0.6))}
 }
 /* 0 = 盒子里离镜头最近的地方，1 = 最远的地方 */
 const depthT=d=>Math.max(0,Math.min(1,(DN-d)/((DN-DF)||1)));
@@ -4703,31 +4693,16 @@ function scene3D(c,list,cell,mref,am,withStream){
     for(let ci=0;ci<NC;ci++){if(!B.sh[ci])continue;c.strokeStyle=c.fillStyle="rgba("+shade3(cmap((ci+0.5)/NC),K)+","+(K.a*am).toFixed(3)+")";c.stroke(B.sh[ci]);c.fill(B.hd[ci])}
   }
 }
-/* 坐标盒子：镜头看得到内侧的墙画网格和淡淡的底色（斜着看三面，正对着看五面）；
+/* 画布画法的坐标盒子：看得到内侧的墙画网格和淡淡的底色（斜着看三面，正对着看五面）；
    挨着这种墙的棱正常画，只挨着朝外那几面的棱（离镜头最近的那几条）很淡 */
 function box3D(c){
-  const R=S.R,C=S.c3,cp=CAM3,st=niceStep(R),bk=[],lo=[C[0]-R,C[1]-R,C[2]-R],hi=[C[0]+R,C[1]+R,C[2]+R];
-  for(let a=0;a<3;a++)bk.push([cp[a]>lo[a],cp[a]<hi[a]]);
-  const pt=(a,f,b,u,d,v)=>{const p=[0,0,0];p[a]=f;p[b]=u;p[d]=v;projS(p[0],p[1],p[2]);return[PX,PY]};
-  const tk=a=>{const o=[];for(let i=Math.ceil((C[a]-R)/st+1e-9);i*st<C[a]+R-1e-9;i++)o.push(i*st);return o};
   const fill=new Path2D(),grid=new Path2D(),es=new Path2D(),ef=new Path2D();
-  for(let a=0;a<3;a++)for(let s=0;s<2;s++){
-    if(!bk[a][s])continue;const b=(a+1)%3,d=(a+2)%3,f=s?hi[a]:lo[a];
-    const q0=pt(a,f,b,lo[b],d,lo[d]),q1=pt(a,f,b,hi[b],d,lo[d]),q2=pt(a,f,b,hi[b],d,hi[d]),q3=pt(a,f,b,lo[b],d,hi[d]);
-    fill.moveTo(q0[0],q0[1]);fill.lineTo(q1[0],q1[1]);fill.lineTo(q2[0],q2[1]);fill.lineTo(q3[0],q3[1]);fill.closePath();
-    for(const v of tk(b)){const u0=pt(a,f,b,v,d,lo[d]),u1=pt(a,f,b,v,d,hi[d]);grid.moveTo(u0[0],u0[1]);grid.lineTo(u1[0],u1[1])}
-    for(const v of tk(d)){const u0=pt(a,f,b,lo[b],d,v),u1=pt(a,f,b,hi[b],d,v);grid.moveTo(u0[0],u0[1]);grid.lineTo(u1[0],u1[1])}
-  }
-  for(let a=0;a<3;a++){const b=(a+1)%3,d=(a+2)%3;
-    for(let sb=0;sb<2;sb++)for(let sd=0;sd<2;sd++){
-      const u=sb?hi[b]:lo[b],v=sd?hi[d]:lo[d],p0=pt(a,lo[a],b,u,d,v),p1=pt(a,hi[a],b,u,d,v),P=bk[b][sb]||bk[d][sd]?es:ef;
-      P.moveTo(p0[0],p0[1]);P.lineTo(p1[0],p1[1]);
-    }}
+  const seg=(P,u,v)=>{projS(u[0],u[1],u[2]);P.moveTo(PX,PY);projS(v[0],v[1],v[2]);P.lineTo(PX,PY)};
+  boxWalk(boxSides(),(...q)=>{q.forEach((p,k)=>{projS(p[0],p[1],p[2]);if(k)fill.lineTo(PX,PY);else fill.moveTo(PX,PY)});fill.closePath()},
+    (u,v)=>seg(grid,u,v),(u,v,near)=>seg(near?es:ef,u,v));
   c.save();c.fillStyle="rgba(255,255,255,.03)";c.fill(fill);
   c.strokeStyle=T.axis;c.lineWidth=1;c.globalAlpha=0.45;c.stroke(grid);c.lineWidth=1.1;c.globalAlpha=0.95;c.stroke(es);c.globalAlpha=0.15;c.stroke(ef);c.restore();
 }
-/* 画一段文字：用缓存好的文字小图，位置对齐到设备像素，不发虚 */
-function sprite(c,s,x,y){const sp=lblSprite(s,c.font,c.fillStyle,0,c.textAlign,c.textBaseline);c.drawImage(sp.c,Math.round((x-sp.ox)*DPR)/DPR,Math.round((y-sp.oy)*DPR)/DPR,sp.c.width/DPR,sp.c.height/DPR)}
 /* 刻度和轴名：x、y 标在靠镜头一侧的底棱上，z 标在看上去最靠左的竖棱上（同 matplotlib 的三维坐标轴）；
    某条棱在屏幕上很短（那根轴差不多正对着镜头）时，刻度隔几个标一个，太短就不标 */
 function labels3D(c){
@@ -4847,7 +4822,6 @@ function draw3D(dt){
 /* 读数条（探针那一行、路径结果那一行）、公式说明、提示 */
 const roP=$("#roP"),roX=$("#roX"),cap=$("#cap"),hint=$("#hint");
 /* 读数里的一项：名字 + 值 */
-const row=(k,v)=>'<span class="k">'+k+"</span><span>"+v+"</span>";
 const kv=(k,v)=>'<span class="kv"><span class="k">'+k+'</span><span class="v">'+v+"</span></span>";
 /* 小风车按旋度转，转速放大 6 倍，否则慢得看不出来 */
 const WHEEL_GAIN=6;
@@ -4869,7 +4843,6 @@ function roSet(k,v){const b=RO.el[k];if(b&&b._t!==v){b.textContent=v;b._t=v}}
 /* 探针处的读数：位置、F、|F|、div F、curl F；顺便按旋度定好小风车的转速 */
 function updateReadout(){
   if(!S.F)return;if(PTC&&PTC.mode)ptcRefresh();
-  const pl='<span class="dot"></span>'+esc(t("probe"));
   if(S.mode==="2d"){
     const h=S.hover,f=S.F(h.x,h.y),J=jac(h.x,h.y,0),curl=J[1][0]-J[0][1];
     S.omega=isFinite(curl)?clamp(WHEEL_GAIN*flowK()*curl/2,-8,8):0;
@@ -4877,7 +4850,7 @@ function updateReadout(){
     roSet("p0",fmt(h.x));roSet("p1",fmt(h.y));roSet("f0",fmt(f[0]));roSet("f1",fmt(f[1]));roSet("m",fmt(Math.hypot(f[0],f[1])));roSet("d",fmt(J[0][0]+J[1][1]));roSet("c",fmt(curl));
   }else{
     S.omega=0;
-    const p=S.probe3,f=S.F(p.x,p.y,p.z),J=jac(p.x,p.y,p.z),curl=[J[2][1]-J[1][2],J[0][2]-J[2][0],J[1][0]-J[0][1]];
+    const p=S.probe3,f=S.F(p.x,p.y,p.z),J=jac(p.x,p.y,p.z),curl=jcurl(J);
     S.curl3=curl.every(isFinite)?curl:null;S.omega3=S.curl3?clamp(WHEEL_GAIN*flowK()*Math.hypot(curl[0],curl[1],curl[2])/2,0,8):0;
     if(RO.mode!==S.mode||RO.lang!==LANG)roBuild();
     roSet("p0",fmt(p.x));roSet("p1",fmt(p.y));roSet("p2",fmt(p.z));roSet("f0",fmt(f[0]));roSet("f1",fmt(f[1]));roSet("f2",fmt(f[2]));
@@ -6376,7 +6349,7 @@ function ptcEl(){if(!PTC.el){const d=document.createElement("div");d.className="
 function probeRowsHTML(){
   if(!S.F)return"";const two=S.mode==="2d";let p,f,J,dv,cu;
   if(two){const h=S.hover;p=[h.x,h.y];f=S.F(h.x,h.y);J=jac(h.x,h.y,0);dv=J[0][0]+J[1][1];cu=fmt(J[1][0]-J[0][1])}
-  else{const q=S.probe3;p=[q.x,q.y,q.z];f=S.F(q.x,q.y,q.z);J=jac(q.x,q.y,q.z);dv=J[0][0]+J[1][1]+J[2][2];cu="("+[J[2][1]-J[1][2],J[0][2]-J[2][0],J[1][0]-J[0][1]].map(v=>fmt(v)).join(", ")+")"}
+  else{const q=S.probe3;p=[q.x,q.y,q.z];f=S.F(q.x,q.y,q.z);J=jac(q.x,q.y,q.z);dv=J[0][0]+J[1][1]+J[2][2];cu="("+jcurl(J).map(v=>fmt(v)).join(", ")+")"}
   const vec=a=>"("+a.map(v=>fmt(v)).join(", ")+")",rows=[[t("ptPos"),vec(p)],["F",vec(f)],["|F|",fmt(Math.hypot(...f))],["div F",fmt(dv)],["curl F",cu]];
   return rows.map(r=>'<span class="k">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+"</span>").join("");
 }
@@ -6409,13 +6382,15 @@ function ptcToggle(){ptcSet(PTC.mode==="pin"?null:"pin")}
 function ptcPlace(){
   const el=PTC.el;if(!PTC.mode||!el||el.hidden)return;
   const now=performance.now(),dt=Math.min(0.1,PTC.t?(now-PTC.t)/1000:0);PTC.t=now;
-  const vp=$(".vp"),q=probeScreen(),cr=cv.getBoundingClientRect(),vr=vp.getBoundingClientRect(),px=cr.left-vr.left+q[0],py=cr.top-vr.top+q[1];
+  /* 先把要读的尺寸都读完再改样式：读写交错会让浏览器每帧多排一次版 */
+  const vp=$(".vp"),q=probeScreen(),cr=cv.getBoundingClientRect(),vr=vp.getBoundingClientRect(),px=cr.left-vr.left+q[0],py=cr.top-vr.top+q[1],
+    W0=vp.clientWidth,H0=vp.clientHeight,tw=PTC.inner.offsetWidth,th=PTC.inner.offsetHeight;
   const off=!(q[0]>=-4&&q[1]>=-4&&q[0]<=cr.width+4&&q[1]<=cr.height+4);el.style.visibility=off?"hidden":"";if(off)return;
-  const tw=PTC.inner.offsetWidth,th=PTC.inner.offsetHeight,k=reduce||PTC.w==null?1:1-Math.exp(-dt/0.12);
+  const k=reduce||PTC.w==null?1:1-Math.exp(-dt/0.12);
   PTC.w=PTC.w==null?tw:PTC.w+(tw-PTC.w)*k;PTC.h=PTC.h==null?th:PTC.h+(th-PTC.h)*k;
   if(Math.abs(PTC.w-tw)<0.4)PTC.w=tw;if(Math.abs(PTC.h-th)<0.4)PTC.h=th;
   el.style.width=PTC.w.toFixed(1)+"px";el.style.height=PTC.h.toFixed(1)+"px";
-  const w=PTC.w,h=PTC.h,W0=vp.clientWidth,H0=vp.clientHeight,yA=py-th-14,want=PTC.side===1?(yA>16?0:1):(yA<8?1:0);PTC.side=want;
+  const w=PTC.w,h=PTC.h,yA=py-th-14,want=PTC.side===1?(yA>16?0:1):(yA<8?1:0);PTC.side=want;
   if(PTC.s==null||reduce)PTC.s=want;else{const st=dt/0.28;PTC.s=want>PTC.s?Math.min(want,PTC.s+st):Math.max(want,PTC.s-st)}
   const e=PTC.s*PTC.s*(3-2*PTC.s),bump=Math.sin(Math.PI*e);
   const y=Math.max(8,Math.min(H0-h-8,(py-h-14)*(1-e)+(py+14)*e)),x=Math.max(8,Math.min(W0-w-8,px-w/2));
@@ -6604,6 +6579,9 @@ const easeIO=x=>x<=0?0:x>=1?1:x<0.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 const seg01=(t,a,b)=>t<=a?0:t>=b?1:(t-a)/(b-a);
 /* 演示动画的进度：有播放条（d.tl）就用它，否则按开始的时间算 */
 const dmTL=d=>d.tl!=null?d.tl:reduce?1:Math.min(1,Math.max(0,(performance.now()-d.anim0)/d.animDur));
+/* 格林公式、斯托克斯公式两个演示共用的时间线分段（见格林公式 draw2D 里的说明）：A 每格走一圈、E 张开贴到边上、
+   K 公共边相消（cancel 是还剩多少）、Z 汇成边界（只有一格时没有相消，早一点开始） */
+function dmPhases(d,n){const T0=dmTL(d),K=seg01(T0,0.58,0.86);return{T0,A:easeIO(seg01(T0,0,0.25)),E:easeIO(seg01(T0,0.22,0.7)),K,Z:easeIO(seg01(T0,n>1?0.72:0.45,1)),cancel:1-easeIO(K)}}
 /* [r, g, b] + 透明度 → rgba(...) */
 const rgbaA=(a,al)=>"rgba("+a[0]+","+a[1]+","+a[2]+","+Math.max(0,Math.min(1,al)).toFixed(3)+")";
 /* 往白色提亮 k */
@@ -6685,11 +6663,11 @@ function curlRel(paths){
   const N=two?16:7,sc=Math.max(S.mref,1e-9)/S.R,vals=[];
   for(let i=0;i<N;i++)for(let j=0;j<N;j++)for(let k=0;k<(two?1:N);k++){
     const x=lo[0]+(hi[0]-lo[0])*(i+0.5)/N,y=lo[1]+(hi[1]-lo[1])*(j+0.5)/N,z=two?0:lo[2]+(hi[2]-lo[2])*(k+0.5)/N,J=jac(x,y,z);
-    const cv=two?Math.abs(J[1][0]-J[0][1]):Math.hypot(J[2][1]-J[1][2],J[0][2]-J[2][0],J[1][0]-J[0][1]);if(isFinite(cv))vals.push(cv)}
+    const cv=two?Math.abs(J[1][0]-J[0][1]):Math.hypot(...jcurl(J));if(isFinite(cv))vals.push(cv)}
   vals.sort((a,b)=>a-b);return vals.length?vals[Math.floor(0.9*(vals.length-1))]/sc:0;
 }
 /* 右侧卡片占掉的宽度（手机上卡片在画布下面、收起时都不算） */
-function demoPad(){return DM&&!dmEl.classList.contains("min")&&!matchMedia("(max-width:560px)").matches&&W>700?Math.min(388,W-28)+14:0}
+function demoPad(){return DM&&!dmEl.classList.contains("min")&&!MQ_PHONE.matches&&W>700?Math.min(388,W-28)+14:0}
 /* 演示里换场：装上式子和视图（二维先按演示卡片让好位置），清掉画的东西，说明改成演示用的 */
 function dmLoad(fd){
   fd.f.forEach((s,j)=>ins[j].value=s);
@@ -6912,7 +6890,7 @@ function setPCard(on){if(on){if(shown(pCard))return;showEl(pCard)}else{if(!shown
 /* 按上面的规则排右边的卡片 */
 function placeCards(){
   const st=stage.getBoundingClientRect();if(!st.width)return;
-  if(matchMedia("(max-width:560px)").matches){dmEl.style.maxHeight="";return}
+  if(MQ_PHONE.matches){dmEl.style.maxHeight="";return}
   const tb=$(".tbar").getBoundingClientRect(),vb=$(".vbtns").getBoundingClientRect(),ro={top:tb.height>72?tb.top:vb.top},vpR=$(".vp").getBoundingClientRect();
   let pt=14;
   if(DM&&!dmEl.hidden&&dmEl.parentNode===$(".vp")){
@@ -6927,11 +6905,11 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>placeCards());ro.obser
 addEventListener("resize",placeCards);
 /* 演示卡片：手机上放在画布下面，否则浮在画布右上角 */
 function placeDemoCard(){
-  const narrow=matchMedia("(max-width:560px)").matches,vp=$(".vp"),host=narrow?$(".view"):vp;
+  const narrow=MQ_PHONE.matches,vp=$(".vp"),host=narrow?$(".view"):vp;
   if(narrow){if(dmEl.parentNode!==host.parentNode||dmEl.previousElementSibling!==host)host.after(dmEl)}else if(dmEl.parentNode!==vp)vp.appendChild(dmEl);
   requestAnimationFrame(placeCards);
 }
-matchMedia("(max-width:560px)").addEventListener("change",placeDemoCard);
+MQ_PHONE.addEventListener("change",placeDemoCard);
 $("#dmMin").addEventListener("click",()=>{const m=dmEl.classList.toggle("min");$("#dmMin").setAttribute("aria-expanded",m?"false":"true");$("#dmMin").title=t(m?"dmExpand":"dmCollapse");
   dirty=true});
 /* 说明文字的高度按这个演示所有可能的说明里最长的那条留好，换档、拖动时不会把下面的数字顶来顶去 */
@@ -7236,8 +7214,7 @@ const DGREEN=Object.assign({},LV,{
        58–86% 公共边上，相邻两格的贡献叠在一起：环量是方向相反的两段，通量是一出一进的两支，一起淡掉，公共边亮一下；
        72–100% 只剩外边界上的那些，汇成金色的边界；格子里的小记号这时才出来 */
     const n=this.n,[x0,x1,y0,y1]=this.box,hx=this.hx,hy=this.hy,fl=this.flux,sc=V.sc,X=sx2,Y=sy2,now=performance.now();
-    const T0=dmTL(this),A=easeIO(seg01(T0,0,0.25)),E=easeIO(seg01(T0,0.22,0.7)),K=seg01(T0,0.58,0.86),
-      Z=n>1?easeIO(seg01(T0,0.72,1)):easeIO(seg01(T0,0.45,1)),cancel=1-easeIO(K),pos=T.pos,neg=T.neg,mn=Math.min(hx,hy),px=mn*sc;
+    const{T0,A,E,K,Z,cancel}=dmPhases(this,n),pos=T.pos,neg=T.neg,mn=Math.min(hx,hy),px=mn*sc;
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
       const v=this.cells[j][i]/(hx*hy),a=this.mx>0?0.5*Math.min(1,Math.abs(v)/this.mx):0;if(a<0.01)continue;
       c.fillStyle=rgbaA(v>0?pos:neg,a);c.fillRect(X(x0+i*hx),Y(y0+(j+1)*hy),hx*sc+0.6,hy*sc+0.6);
@@ -7317,6 +7294,11 @@ const DGREEN=Object.assign({},LV,{
 });
 
 /* ---------- 高斯公式：小立方体拉开、合拢，内部公共面的通量两两抵消 ---------- */
+/* 以 ctr 为中心、半边长 h 的立方体：十二条棱裁到 LH 里，投影后加进路径 P（Path2D 或画布都行） */
+function cubeEdges(P,ctr,h,LH){
+  const Q=[];for(let k=0;k<8;k++)Q.push([ctr[0]+(k&1?h:-h),ctr[1]+(k&2?h:-h),ctr[2]+(k&4?h:-h)]);
+  for(const[i,j]of[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){const sg=clipSeg3(Q[i],Q[j],LH);if(!sg)continue;const qa=proj(sg[0][0],sg[0][1],sg[0][2]),qb=proj(sg[1][0],sg[1][1],sg[1][2]);P.moveTo(qa[0],qa[1]);P.lineTo(qb[0],qb[1])}
+}
 const DGAUSS=Object.assign({},LV,{
   /* cube：档位显示成 n × n × n；a：大立方体的半边长 */
   name:{zh:"高斯公式",en:"Divergence theorem"},dims:{zh:"三维",en:"3D"},mode:"3d",fi:0,cube:true,a:1,
@@ -7377,9 +7359,8 @@ const DGAUSS=Object.assign({},LV,{
       gap=0.55*h*e,shr=1-0.08*e,pos=T.pos.join(","),neg=T.neg.join(","),NA=6,E={},A={},LH=boxLH(),FL=[];
     for(const cb of this.cubes){
       const cc=[0,1,2].map(k=>cb.ctr[k]+(cb.g[k]-(n-1)/2)*gap),hh=h/2*shr,cq=proj(cc[0],cc[1],cc[2]),w=dmA(dmW(cq[2]));
-      const W8=[];for(let k=0;k<8;k++)W8.push([cc[0]+(k&1?hh:-hh),cc[1]+(k&2?hh:-hh),cc[2]+(k&4?hh:-hh)]);
       const ke=(cb.v>=0?"p":"n")+"|"+Math.min(NA-1,Math.floor(w*(0.6+0.4*Math.min(1,Math.abs(cb.v)/(this.mx||1)))*NA)),pe=E[ke]||(E[ke]=new Path2D());
-      for(const[a,b]of[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){const sg=clipSeg3(W8[a],W8[b],LH);if(!sg)continue;const qa=proj(sg[0][0],sg[0][1],sg[0][2]),qb=proj(sg[1][0],sg[1][1],sg[1][2]);pe.moveTo(qa[0],qa[1]);pe.lineTo(qb[0],qb[1])}
+      cubeEdges(pe,cc,hh,LH);
       if(!this.fmx)continue;
       for(const f of cb.faces){
         const al=f.inner?innerA:1,nr=[0,0,0];nr[f.ax]=f.side;const fc=[cc[0]+nr[0]*hh,cc[1]+nr[1]*hh,cc[2]+nr[2]*hh];
@@ -7399,10 +7380,7 @@ const DGAUSS=Object.assign({},LV,{
       for(const q of FL){c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill();c.stroke()}}
     for(const k in E){const p=k.split("|");c.strokeStyle="rgba("+(p[0]==="p"?pos:neg)+","+Math.min(1,(+p[1]+0.5)/NA*1.15).toFixed(3)+")";c.lineWidth=1.5;c.stroke(E[k])}
     for(const k in A){const p=k.split("|");c.strokeStyle=c.fillStyle="rgba("+(p[0]==="p"?pos:neg)+","+Math.min(1,(+p[1]+0.5)/NA*1.2).toFixed(3)+")";c.lineWidth=2.2;c.stroke(A[k].s);c.fill(A[k].h)}
-    if(Zo>0.01){const a=this.a,C=S.c3,Q=[];for(let k=0;k<8;k++)Q.push([C[0]+(k&1?a:-a),C[1]+(k&2?a:-a),C[2]+(k&4?a:-a)]);
-      c.strokeStyle=T.accent;c.globalAlpha=0.9*Zo;c.lineWidth=2;c.beginPath();
-      for(const[i,j]of[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){const sg=clipSeg3(Q[i],Q[j],LH);if(!sg)continue;const qa=proj(sg[0][0],sg[0][1],sg[0][2]),qb=proj(sg[1][0],sg[1][1],sg[1][2]);c.moveTo(qa[0],qa[1]);c.lineTo(qb[0],qb[1])}
-      c.stroke();c.globalAlpha=1}
+    if(Zo>0.01){c.strokeStyle=T.accent;c.globalAlpha=0.9*Zo;c.lineWidth=2;c.beginPath();cubeEdges(c,S.c3,this.a,LH);c.stroke();c.globalAlpha=1}
   }
 });
 
@@ -7447,7 +7425,7 @@ const DSTOKES=Object.assign({},LV,{
     for(let j=0;j<n;j++){cells[j]=[];for(let i=0;i<n;i++){
       const v=U[j][i]+Vd[j][i+1]-U[j+1][i]-Vd[j][i],uc=g(i+0.5),vc=g(j+0.5),p=this.P(uc,vc),ru=this.du(uc,vc),rv=this.dv(uc,vc);
       const N=[ru[1]*rv[2]-ru[2]*rv[1],ru[2]*rv[0]-ru[0]*rv[2],ru[0]*rv[1]-ru[1]*rv[0]],J=jac(p[0],p[1],p[2]),dA=(2/n)*(2/n);
-      const cu=[J[2][1]-J[1][2],J[0][2]-J[2][0],J[1][0]-J[0][1]],val=(cu[0]*N[0]+cu[1]*N[1]+cu[2]*N[2])*dA,area=Math.hypot(N[0],N[1],N[2])*dA;
+      const cu=jcurl(J),val=(cu[0]*N[0]+cu[1]*N[1]+cu[2]*N[2])*dA,area=Math.hypot(N[0],N[1],N[2])*dA;
       if(isFinite(val))rie+=val;sum+=v;mx=Math.max(mx,Math.abs(v)/(area||1));cells[j][i]={v,area,N}}}
     let bnd=0;for(let i=0;i<n;i++)bnd+=U[0][i]-U[n][i];for(let j=0;j<n;j++)bnd+=Vd[j][n]-Vd[j][0];
     if(this.exKey!==this.fi){this.exKey=this.fi;let ex=0,pr=[1,0,0];const M=720;
@@ -7490,8 +7468,7 @@ const DSTOKES=Object.assign({},LV,{
     }
     /* 时间线同格林公式：每块小曲面沿自己的边（按法向的逆时针）走一圈，缩在里面 → 张开贴到边上 →
        公共边上两段方向相反、一起淡掉，那条边亮一下 → 只剩外边界，汇成金色的圆 */
-    const T0=dmTL(this),A=easeIO(seg01(T0,0,0.25)),E=easeIO(seg01(T0,0.22,0.7)),K=seg01(T0,0.58,0.86),
-      Z=n>1?easeIO(seg01(T0,0.72,1)):easeIO(seg01(T0,0.45,1)),cancel=1-easeIO(K),ZS=T0<1?Z:1;
+    const{T0,A,E,K,Z,cancel}=dmPhases(this,n),ZS=T0<1?Z:1;
     if(n<=4&&ZS>0.01){
       c.strokeStyle=c.fillStyle="rgba("+T.inkRgb+","+(0.75*ZS).toFixed(3)+")";c.lineWidth=1.4;
       for(const p of ps){if(!inLH(p.cc,LH))continue;const N=p.cell.N,l=Math.hypot(N[0],N[1],N[2])||1,L=0.22,sg=clipSeg3(p.cc,[p.cc[0]+N[0]/l*L,p.cc[1]+N[1]/l*L,p.cc[2]+N[2]/l*L],LH);if(!sg)continue;const q=proj(sg[1][0],sg[1][1],sg[1][2]);dArrow(c,p.cq[0],p.cq[1],q[0],q[1],6)}
