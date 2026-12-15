@@ -10,6 +10,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 - `docs/screenshots/`, `docs/social-preview.jpg`: README images and the repo's social preview (uploaded by hand in Settings → General).
 - `docs/ui-styles.md`: catalogue of every button, toggle, segmented control, slider, input and card, grouped by shared look, with CSS line numbers. A reference list only: when restyling one group, check each listed element; do not merge rules.
 - `promo/`: Remotion project for the YouTube promo video (see below).
+- `tools/regress/`: pixel regression checks for `index.html` (see below; usage in its README, in Chinese).
 
 ## Working rules the owner has set
 
@@ -26,6 +27,13 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 - Adaptive quality lowers particle counts when frames exceed ~20 ms, but not when the frame rate is locked at a steady 30 fps.
 - Formula inputs apply after a 350 ms debounce; presets load from the URL hash; KaTeX 0.16.11 comes from jsDelivr (SRI pinned).
 - Visits are counted with GoatCounter only on `*.github.io`; `#stats-off` / `#stats-on` opt out and back in.
+
+## Regression checks (`tools/regress/`)
+
+- For any change to `index.html` that should not change what the page draws (clean-up, simplification, optimisation), run `node tools/regress/check.cjs [ref] [runs] [filter]`. It shoots `<ref>:index.html` (default `HEAD`, 3 runs) and the working-tree `index.html` in 53 scenarios (~190 screenshots), then compares pixel by pixel; about 8 minutes in the cloud container. Exit code 0 means identical and no page errors. Output goes to `tools/regress/out/` (git-ignored); `diff/` holds side-by-side crops of anything that differs.
+- Determinism: the promo virtual clock (`promo/record/clock.js`), a seeded `Math.random`, `Event.timeStamp` from the virtual clock, CSS transitions and the button glow off, tooltips hidden (except in `ui-tooltip`), fonts loaded first, two real frames before every clock step (so `ResizeObserver` callbacks settle), SwiftShader WebGL. Pixels that differ between baseline runs (a few pixels on panel corners, at most ~25/255) count as noise; canvas content must match exactly.
+- `COV=1` makes `shoot.cjs` write per-function call counts (`cov.json`), to confirm the changed code ran. `profile.cjs` samples CPU time per function in six typical scenes.
+- Needs the `promo` dependencies (KaTeX, `clock.js`), the preinstalled Playwright, and Python with Pillow and numpy. When adding UI features, add a scenario to `shoot.cjs`.
 
 ## Promo video (`promo/`)
 
