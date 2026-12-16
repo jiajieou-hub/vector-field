@@ -76,7 +76,7 @@ The video is cut to "Lunar Landing" from the YouTube Audio Library, trimmed to 6
 
 ## Fonts
 
-`public/fonts/` holds the typefaces the app uses (Source Serif 4, IBM Plex Sans, JetBrains Mono, and a tiny subset of Noto Serif SC with just 向量场画板中文, now unused), so rendering needs no network. All are under the SIL Open Font License.
+`public/fonts/` holds the typefaces the app uses (Source Serif 4, IBM Plex Sans, JetBrains Mono), so rendering needs no network. All are under the SIL Open Font License.
 
 ## License
 

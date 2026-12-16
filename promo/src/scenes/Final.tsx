@@ -11,9 +11,8 @@ import {
 import { Q, f } from "../timeline";
 import { mono, sans, serif } from "../theme";
 
-/* The closing card lands on the last drum hit: a flash, a ring of light, the name
-   settling into place; the address and one line follow on the next two beats, and the
-   picture fades out with the drum's ring. */
+/* 片尾卡片落在最后那一下鼓上：一闪、一圈光扩散开、名字落定；网址和一行说明在后面两拍依次出现，
+   画面跟着鼓的余音淡出 */
 export const Final: React.FC = () => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();

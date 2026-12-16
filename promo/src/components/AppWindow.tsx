@@ -1,7 +1,7 @@
 import { AbsoluteFill, Interactive } from "remotion";
 import { mono } from "../theme";
 
-/* A plain browser window that holds the screen recording (1440 x 810 inside) */
+/* 一个简单的浏览器窗口，里面放录屏（内容区 1440 × 810） */
 export const AppWindow: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -83,7 +83,7 @@ export const AppWindow: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-/* Dark backdrop with a faint glow, shared by the window scenes */
+/* 深色背景加一点淡淡的光晕，几场窗口镜头共用 */
 export const Backdrop: React.FC = () => (
   <AbsoluteFill
     name="Backdrop"

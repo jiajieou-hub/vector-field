@@ -8,13 +8,15 @@ import { WindowScene } from "./scenes/WindowScene";
 import { LoopZoom, TypeZoom } from "./scenes/Zooms";
 import { CUTS, DURATION, type Shot } from "./timeline";
 
+/* 整支视频的帧数，跟着音乐的长度走 */
 export const PROMO_DURATION = DURATION;
 
 export type PromoProps = {
-  /* A file in public/. The cut is timed to this track (see src/beats.json). */
+  /* public/ 里的音乐文件。剪辑点都卡在这首曲子上（见 src/beats.json） */
   music: string;
 };
 
+/* 按镜头的种类画出这一段 */
 const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
   switch (shot.kind) {
     case "intro":
@@ -37,8 +39,8 @@ const ShotView: React.FC<{ shot: Shot }> = ({ shot }) => {
   }
 };
 
-/* Wraps a shot for a transition: `enter` settles it from slightly smaller; `tail` keeps it
-   playing over the start of the next shot while it zooms through, blurs and fades */
+/* 给镜头加转场：enter 让它从稍小一点落定；tail 让它在下一个镜头开头继续播一会儿，
+   同时往前推、变模糊、淡出 */
 const Transition: React.FC<{ len: number; tail: number; enter: boolean; children: React.ReactNode }> = ({ len, tail, enter, children }) => {
   const frame = useCurrentFrame();
   const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -58,7 +60,7 @@ const Transition: React.FC<{ len: number; tail: number; enter: boolean; children
   );
 };
 
-/* Every shot is cut on the music (one short transition aside); the times live in src/timeline.ts */
+/* 每个镜头都切在音乐上（只有一处短转场）；时间都在 src/timeline.ts 里 */
 export const Promo: React.FC<PromoProps> = ({ music }) => (
   <AbsoluteFill style={{ backgroundColor: "#090c12" }}>
     {CUTS.map((c, i) => (

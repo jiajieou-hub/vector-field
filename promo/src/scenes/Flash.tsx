@@ -9,8 +9,8 @@ import {
 } from "remotion";
 import { mono } from "../theme";
 
-/* A short full-screen shot for the fast cuts. It lands with a small push back and (unless
-   light is false) a flash of light: "A" (the first note of a motif) harder than "B". */
+/* 快切用的全屏短镜头。进来时从稍大往回收一点，再闪一下光（light 为 false 时不闪）：
+   "A"（旋律的第一个音）比 "B" 更重。scale 是画面的放大倍数，label 是左下角的说明 */
 export const Flash: React.FC<{
   clip: string;
   label: string;
