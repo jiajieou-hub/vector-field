@@ -4,7 +4,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 
 ## What this is
 
-**Vector Field Sketchpad / 向量场画板**: an interactive 2D/3D vector-field plotter. The whole app is one self-contained file, `index.html` (~7600 lines: CSS at lines 40–1005, then HTML, then one script from `/*PARSER-START*/` on, wrapped in an IIFE). Live at https://jiajieou-hub.github.io/vector-field/ (GitHub Pages serves the repo root). MIT licensed.
+**Vector Field Sketchpad / 向量场画板**: an interactive 2D/3D vector-field plotter. The whole app is one self-contained file, `index.html` (~7600 lines: CSS at lines 58–1023, then HTML, then one script from `/*PARSER-START*/` on, wrapped in an IIFE). Live at https://jiajieou-hub.github.io/vector-field/ (GitHub Pages serves the repo root). MIT licensed.
 
 - `README.md` (English) and `README.zh-CN.md` (Chinese): user docs; example links use `#<preset-id>` hashes.
 - `docs/screenshots/`, `docs/social-preview.jpg`: README images and the repo's social preview (uploaded by hand in Settings → General).
@@ -25,7 +25,9 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 - Real full screen uses the Fullscreen API with a fallback class `max` (fill window). In full screen the left drawer `#drL` holds the same Display/Analysis/Demo sections (moved, not copied).
 - Green, Gauss and Stokes demos have a play bar: each demo's timeline `tl` runs 0→1 and is advanced in `LV.tick`; `keyT` is the gold mark just before the arrows cancel; rate, loop and hold live in the shared `DPB`. Space plays or pauses these demos. The canvas pause button is gone (`S.paused` stays false; the checks on it are left in place). In the 3D demos, arrows far from the cube faces or the surface fade (`arrowFocus`, `FOC`).
 - Adaptive quality lowers particle counts when frames exceed ~20 ms, but not when the frame rate is locked at a steady 30 fps.
-- Formula inputs apply after a 350 ms debounce; presets load from the URL hash; KaTeX 0.16.11 comes from jsDelivr (SRI pinned).
+- Formula inputs apply after a 350 ms debounce; presets load from the URL hash; KaTeX 0.16.11 comes from jsDelivr (SRI pinned). If jsDelivr errors or has not loaded after 3 s, `kxBackup` loads the same file from npmmirror with the same integrity hash; without KaTeX, formulas show as plain text.
+- Nothing external may block first paint (Google and jsDelivr are often unreachable in mainland China; a blocking stylesheet left the page blank). The Google Fonts stylesheet loads asynchronously (`rel=preload` + `onload`). Code that measures text or draws it on the canvas registers with `onFonts(fn, el)`, which runs `fn` once fonts are ready and again after each later batch of web fonts. Canvas label sprites are invalidated with `lblGen++`. `SM.ready` (layout animations) turns on 700 ms after `load`, or after 5 s at the latest.
+- `<head>` has the description, Open Graph and Twitter card tags (image `docs/social-preview.jpg`), `theme-color` and an inline SVG favicon (gold curved arrow on dark navy).
 - Visits are counted with GoatCounter only on `*.github.io`; `#stats-off` / `#stats-on` opt out and back in.
 
 ## Regression checks (`tools/regress/`)
@@ -45,5 +47,4 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 ## Open ideas (not started)
 
 - Background music for the video (YouTube Audio Library), and a Chinese version of the video.
-- `<meta>` description and Open Graph tags in `index.html` would give shared page links a preview card. The owner has not asked for page changes, so this has not been done.
 - Promotion plan already suggested: course staff (e.g. Math 53), 知乎, B站, 小红书, V2EX, Show HN, Reddit (r/InternetIsBeautiful, r/learnmath…), Mastodon; track channels with GoatCounter referrers.
