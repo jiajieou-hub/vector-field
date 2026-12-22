@@ -15,7 +15,7 @@ Notes for Claude Code sessions in this repository. The owner writes in Chinese; 
 ## Working rules the owner has set
 
 - **Do not change `index.html` unless explicitly asked.** The UI defaults to English. Code comments in `index.html` and `promo/` are in Chinese; keep new ones in Chinese.
-- Work on branch `claude/festive-gauss-75vpm7`; commit and push there. The owner opens and merges PRs. After a merge, restart the branch from `origin/main`.
+- Push finished work straight to `main` (the owner chose this in December 2026, so they no longer merge PRs): commit on `claude/festive-gauss-75vpm7`, then `git push origin HEAD:main` and push the same commit to `claude/festive-gauss-75vpm7` too, so both point at it. No pull requests unless asked. GitHub Pages goes live about a minute after the push and nobody reviews it first, so run `node tools/regress/check.cjs` before pushing any `index.html` change. If `main` has commits you lack, merge them in (`git pull --no-rebase origin main`); never force-push `main`.
 - Screenshots for docs/previews: same-size panels, content centred, whole 3D cube visible, no formula box or |F| legend in shot.
 - Prefer shorter, brisker pacing in videos.
 
